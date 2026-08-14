@@ -1,0 +1,1 @@
+{"version":3,"file":"screenshot.d.ts","sourceRoot":"","sources":["../../../src/adb/screenshot.ts"],"names":[],"mappings":"AAAA,gDAAgD;AAKhD,OAAO,KAAK,EAAE,eAAe,EAAE,MAAM,kBAAkB,CAAA;AAIvD;;;;;GAKG;AACH,wBAAsB,gBAAgB,CAAC,IAAI,EAAE,UAAU,EAAE,SAAS,EAAE,MAAM,GAAG,OAAO,CAAC,eAAe,CAAC,CAuBpG;AAED;;;;;GAKG;AACH,wBAAgB,oBAAoB,CAAC,MAAM,EAAE,MAAM,EAAE,KAAK,EAAE,MAAM,GAAG,MAAM,CAS1E"}

@@ -1,0 +1,231 @@
+# DeepSeek Harness Phone GUI Agent
+
+English | [中文](docs/README.zh.md)
+
+`dsh-phone-gui-agent` is an installable DeepSeek Harness plugin for controlling Android devices through ADB. It adds a Phone tab to the Harness Web UI and drives every task through an observe → decide → act → verify loop.
+
+The repository is a single publishable npm package. The bundle patch inserts one Cordis plugin row; that plugin composes the ADB Provider, the Phone Agent Consumer, the Phone tools, the Typert Remote adapter, and the browser client under one lifecycle.
+
+## Compatibility
+
+- DeepSeek Harness: `^0.1.0-rc.5`
+- Verified against upstream commit `47f943859bef60e4160492346772ded9b24f765a`
+- Also built and tested against the published `0.1.0-rc.6` Harness packages
+- Node.js: `^22.19.0 || >=24.0.0`
+- Android: a physical device or emulator visible to `adb devices`
+
+The package follows the upstream `dsh.bundle.patch` and `dsh.client` manifests. It does not patch the Harness Agent loop or require unpublished Phone packages.
+
+## What it provides
+
+- ADB discovery, wireless connection, screenshots, UIAutomator hierarchy capture, tap, long press, swipe, text input, keys, back, home, and package launch
+- Screenshot and pruned semantic UI observations with observation-local element IDs
+- Strict `phone_observe` and `phone_act` Harness tools
+- One meaningful action per model turn followed by a fresh observation and deterministic verification
+- stale-element protection, adaptive screen stabilization, stuck detection, step and time limits, and recoverable ADB errors
+- Harness approval for semantic controls that can send, publish, delete, purchase, pay, transfer, call, install, or change account security
+- A Web Phone tab with device selection, wireless connection, screenshot refresh, task controls, action overlays, and verified steps
+- A fake device and scripted state transitions for keyless Agent-loop tests
+
+This plugin does not install an Android accessibility service. It combines ADB screenshots with the hierarchy produced by Android UIAutomator. Custom Canvas, WebView, game, and image-only controls may be visible in the screenshot even when they are absent from the hierarchy; the Agent can use vision-capable model input or an optional `PhoneVisionProvider` for those screens.
+
+## Requirements
+
+1. Install Android Platform Tools and confirm `adb version` works.
+2. Enable Developer options and USB debugging on the Android device.
+3. Authorize the computer when Android shows the RSA debugging prompt.
+4. Confirm the device is usable:
+
+   ```bash
+   adb devices -l
+   ```
+
+   The selected row must report `device`, not `offline` or `unauthorized`.
+5. Use a DeepSeek Harness Web profile. The Phone tab is a browser client contribution and therefore is not shown by a headless-only profile.
+
+Root access and an APK installed on the phone are not required.
+
+## Install
+
+From the directory containing this checkout:
+
+```bash
+dsh plugin --profile phone add ./dsh-phone-gui-agent
+dsh --profile phone --dump-config
+dsh --profile phone
+```
+
+When running Harness from its source checkout, use `pnpm dsh` in place of `dsh`:
+
+```bash
+pnpm dsh plugin --profile phone add ../dsh-phone-gui-agent
+pnpm dsh --profile phone --dump-config
+pnpm dsh --profile phone
+```
+
+The dump must contain a `# == dsh-phone-gui-agent` layer and one row named `dsh-phone-gui-agent`. Open the Web UI, select a nonblank conversation, then select the **Phone** conversation view. Harness hides conversation-view tabs while a new conversation still shows its empty hero, so send an ordinary prompt first when testing from a new conversation.
+
+Built `lib/` artifacts are tracked so a pinned Git checkout can be installed without allowing a dependency build script:
+
+```bash
+dsh plugin --profile phone add github:OWNER/dsh-phone-gui-agent#COMMIT
+```
+
+Pin a commit when installing a plugin that can control a real device.
+
+## Wireless ADB
+
+Pair the phone with the Android Platform Tools when the Android version requires pairing, then either connect before starting Harness:
+
+```bash
+adb connect PHONE_IP:PORT
+adb devices -l
+```
+
+or enter `PHONE_IP:PORT` in the Phone tab and select **Connect**. The computer and phone must be able to reach each other, and the wireless debugging port may change after Android restarts wireless debugging.
+
+## Use
+
+1. Open a nonblank Harness conversation. If it is new, send one ordinary prompt first so Harness reveals conversation-view tabs.
+2. Select the **Phone** view.
+3. Select a connected device and refresh the screenshot.
+4. Enter a task, for example:
+
+   ```text
+   Open Settings and go to the Wi-Fi page
+   ```
+
+5. Select **Start**. Use **Pause**, **Resume**, or **Stop** when needed.
+6. Answer approval prompts in the standard Harness approval UI. The Agent stops before the consequential action until approval is granted once.
+
+Other example tasks:
+
+```text
+Open Android Settings
+Open the browser and focus the address bar
+Type hello world in the focused text field
+Open WeChat, find File Transfer, and prepare to send “test123”
+```
+
+The last example requires approval before the semantic Send control is activated.
+
+## Configuration
+
+The bundle supplies safe defaults in [`cordis.patch.yml`](cordis.patch.yml). Override the complete plugin row in the profile's `cordis.patch.yml` because Harness patch rows replace, rather than deep-merge, their `config` value.
+
+```yaml
+- id: phone-gui-agent
+  name: dsh-phone-gui-agent
+  config:
+    adb:
+      adbPath: adb
+      commandTimeoutMs: 10000
+      processGraceMs: 1000
+      screenshotMaxBytes: 16777216
+      hierarchyMaxBytes: 4194304
+      diagnosticMaxBytes: 65536
+      hierarchyMaxElements: 400
+      hierarchyMaxSerializedBytes: 65536
+      hierarchyAttempts: 3
+      hierarchyRetryDelayMs: 300
+      stablePollMs: 300
+      stableSamples: 3
+      stableTimeoutMs: 5000
+      stableDifferenceThreshold: 0.01
+    agent:
+      maxSteps: 50
+      taskTimeoutMs: 600000
+      actionTimeoutMs: 30000
+      maxConsecutiveFailures: 5
+      stablePollMs: 300
+      stableSamples: 3
+      stableTimeoutMs: 5000
+      stableDifferenceThreshold: 0.01
+      approvalEnabled: true
+      traceScreenshots: true
+      maxTraceSteps: 100
+```
+
+`commandTimeoutMs` bounds one ADB subprocess. `actionTimeoutMs` bounds an entire action, including stabilization and the post-action observation. Keep `actionTimeoutMs` greater than `commandTimeoutMs`; slower wireless devices may need 30–60 seconds.
+
+`maxTraceSteps` bounds the live and terminal GUI step list. `maxSteps` and `taskTimeoutMs` bound a run. Screenshot and hierarchy byte limits prevent unbounded ADB output. Model-visible screenshots use the Harness attachment store when the selected model accepts images.
+
+## Architecture
+
+```text
+dsh.bundle patch
+└── dsh-phone-gui-agent (one Cordis Loader row)
+    ├── AdbPhoneDeviceRegistry       provides ctx.phone
+    ├── PhoneAgentService            provides ctx.phoneRuns
+    │   └── Agent-scoped tools       phone_observe + phone_act
+    └── PhoneAgentRemote             Typert Host namespace
+
+dsh.client browser contribution
+├── mounts generated phoneAgent Typert Remote descriptors
+└── registers the Phone conversation view
+```
+
+The existing Harness Agent owns planning and turn execution. Starting a Phone run installs only Agent-scoped Phone tools and the dedicated Phone system prompt. Each `phone_act` performs a fresh pre-action capture, validates the strict action, resolves semantic element bounds, requests approval if needed, executes through `PhoneDevice`, waits for a stable screen, captures again, verifies the result, and returns the new observation to the same Agent loop.
+
+The compact hierarchy removes invisible and meaningless containers, prioritizes text and interactive nodes, assigns short IDs, and enforces element and serialized-byte limits. A `tap_element` action also carries the observation ID, so a screen change invalidates stale semantic coordinates.
+
+## Security model
+
+- The model cannot issue arbitrary ADB shell text. Provider-owned diagnostic commands use a closed `PhoneShellRequest` classification.
+- Consequential semantic controls require the existing Harness approval service when `approvalEnabled` is true.
+- Approval is one-shot. A denied, unavailable, or cancelled approval becomes a structured action failure.
+- Raw coordinate actions cannot always reveal their semantic effect. Review the visible target and use restrictive Harness permissions when operating accounts, payment apps, or sensitive data.
+- Device actions are real. Use a test device and a non-production account during evaluation.
+
+Report security issues according to [SECURITY.md](SECURITY.md).
+
+## Development
+
+```bash
+pnpm install
+pnpm run typecheck
+pnpm run build
+pnpm run test
+pnpm run verify:package
+pnpm pack
+```
+
+The regular suite uses `FakePhoneDevice`. The real ADB integration suite automatically skips unless a device serial is supplied. Run its read-only screenshot and hierarchy check with:
+
+```bash
+DSH_PHONE_ADB_INTEGRATION_DEVICE=emulator-5554 pnpm run test:adb
+```
+
+Mutation checks are separately opt-in:
+
+```bash
+DSH_PHONE_ADB_INTEGRATION_DEVICE=emulator-5554 DSH_PHONE_ADB_MUTATION_TESTS=1 pnpm run test:adb
+```
+
+The mutation check can press Home, Back, tap, swipe, and enter text on the selected device. Use it only on a device where those actions are safe.
+
+## Troubleshooting
+
+### The Phone tab is missing
+
+Confirm the plugin was added to the same Web profile you started, inspect `--dump-config`, and hard-refresh the browser after installation. A headless profile has no browser conversation views. On the empty new-conversation hero, send one ordinary prompt first; upstream Harness shows conversation-view tabs only after that session becomes nonblank.
+
+### `device unauthorized`
+
+Unlock the phone, accept the RSA prompt, then run `adb kill-server`, `adb start-server`, and `adb devices -l`. Revoke USB debugging authorizations on Android if the prompt no longer appears.
+
+### `exec-out screencap -p` timed out
+
+Wireless ADB may be slow or disconnected. Run `adb -s DEVICE exec-out screencap -p > /tmp/phone.png` manually, reconnect the endpoint, keep the screen unlocked, and raise both `adb.commandTimeoutMs` and `agent.actionTimeoutMs`. The plugin reports the timeout as a recoverable action result instead of assuming the click succeeded.
+
+### The hierarchy is empty or incomplete
+
+UIAutomator does not expose every Canvas, WebView, game, or custom-rendered control. Use a vision-capable model, refresh the screenshot, scroll, close overlays, or provide a `PhoneVisionProvider` plugin.
+
+### Text input is incorrect
+
+ADB text input is most reliable with a focused ordinary text field. Non-ASCII input behavior depends on the device keyboard and Android build. Focus the field first and verify the resulting text before continuing.
+
+## License
+
+[MIT](LICENSE)

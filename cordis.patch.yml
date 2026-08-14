@@ -1,0 +1,32 @@
+# Standalone Android Phone GUI Agent bundle layer.
+- insert:
+    - id: phone-gui-agent
+      name: dsh-phone-gui-agent
+      config:
+        adb:
+          adbPath: adb
+          commandTimeoutMs: 10000
+          processGraceMs: 1000
+          screenshotMaxBytes: 16777216
+          hierarchyMaxBytes: 4194304
+          diagnosticMaxBytes: 65536
+          hierarchyMaxElements: 400
+          hierarchyMaxSerializedBytes: 65536
+          hierarchyAttempts: 3
+          hierarchyRetryDelayMs: 300
+          stablePollMs: 300
+          stableSamples: 3
+          stableTimeoutMs: 5000
+          stableDifferenceThreshold: 0.01
+        agent:
+          maxSteps: 50
+          taskTimeoutMs: 600000
+          actionTimeoutMs: 30000
+          maxConsecutiveFailures: 5
+          stablePollMs: 300
+          stableSamples: 3
+          stableTimeoutMs: 5000
+          stableDifferenceThreshold: 0.01
+          approvalEnabled: true
+          traceScreenshots: true
+          maxTraceSteps: 100
