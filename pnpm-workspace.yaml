@@ -2,3 +2,6 @@ allowBuilds:
   '@deepseek-ai/dsh-subprocess-local': true
   esbuild: true
   node-pty: true
+minimumReleaseAge: 1440
+minimumReleaseAgeExclude:
+  - '@deepseek-ai/*'
