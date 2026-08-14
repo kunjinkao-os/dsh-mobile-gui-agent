@@ -1,10 +1,28 @@
 # DeepSeek Harness Phone GUI Agent
 
+[![CI](https://github.com/kunjinkao-os/dsh-phone-gui-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/kunjinkao-os/dsh-phone-gui-agent/actions/workflows/ci.yml)
+[![DeepSeek Harness](https://img.shields.io/badge/DeepSeek%20Harness-0.1.0--rc.6-4B32C3)](https://github.com/deepseek-ai/deepseek-harness)
+[![Android](https://img.shields.io/badge/Android-ADB-3DDC84?logo=android&logoColor=white)](https://developer.android.com/tools/adb)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 English | [中文](docs/README.zh.md)
 
 `dsh-phone-gui-agent` is an installable DeepSeek Harness plugin for controlling Android devices through ADB. It adds a Phone tab to the Harness Web UI and drives every task through an observe → decide → act → verify loop.
 
 The repository is a single publishable npm package. The bundle patch inserts one Cordis plugin row; that plugin composes the ADB Provider, the Phone Agent Consumer, the Phone tools, the Typert Remote adapter, and the browser client under one lifecycle.
+
+## Quick start
+
+Connect and authorize an Android device, then install the pinned release into the Harness Web profile:
+
+```bash
+adb devices -l
+dsh plugin --profile web add github:kunjinkao-os/dsh-phone-gui-agent#v0.1.0
+dsh --profile web --dump-config
+dsh --profile web
+```
+
+The device row must report `device`. The configuration dump must contain a `# == dsh-phone-gui-agent` layer and one `dsh-phone-gui-agent` row. Open a nonblank conversation in the Web UI and select **Phone**. See [Requirements](#requirements) and [Use](#use) before operating an account or a device containing personal data.
 
 ## Compatibility
 
@@ -45,22 +63,22 @@ This plugin does not install an Android accessibility service. It combines ADB s
 
 Root access and an APK installed on the phone are not required.
 
-## Install
+## Installation options
 
-From the directory containing this checkout:
+To install a local checkout into the standard Web profile:
 
 ```bash
-dsh plugin --profile phone add ./dsh-phone-gui-agent
-dsh --profile phone --dump-config
-dsh --profile phone
+dsh plugin --profile web add ./dsh-phone-gui-agent
+dsh --profile web --dump-config
+dsh --profile web
 ```
 
 When running Harness from its source checkout, use `pnpm dsh` in place of `dsh`:
 
 ```bash
-pnpm dsh plugin --profile phone add ../dsh-phone-gui-agent
-pnpm dsh --profile phone --dump-config
-pnpm dsh --profile phone
+pnpm dsh plugin --profile web add ../dsh-phone-gui-agent
+pnpm dsh --profile web --dump-config
+pnpm dsh --profile web
 ```
 
 The dump must contain a `# == dsh-phone-gui-agent` layer and one row named `dsh-phone-gui-agent`. Open the Web UI, select a nonblank conversation, then select the **Phone** conversation view. Harness hides conversation-view tabs while a new conversation still shows its empty hero, so send an ordinary prompt first when testing from a new conversation.
@@ -68,10 +86,16 @@ The dump must contain a `# == dsh-phone-gui-agent` layer and one row named `dsh-
 Built `lib/` artifacts are tracked so a pinned Git checkout can be installed without allowing a dependency build script:
 
 ```bash
-dsh plugin --profile phone add github:OWNER/dsh-phone-gui-agent#COMMIT
+dsh plugin --profile web add github:kunjinkao-os/dsh-phone-gui-agent#v0.1.0
 ```
 
-Pin a commit when installing a plugin that can control a real device.
+For an immutable review target, replace the release tag with its commit SHA. A release tarball can also be installed without a Git build step:
+
+```bash
+dsh plugin --profile web add ./dsh-phone-gui-agent-0.1.0.tgz
+```
+
+Pin a reviewed tag or commit when installing a plugin that can control a real device.
 
 ## Wireless ADB
 
@@ -169,6 +193,12 @@ The existing Harness Agent owns planning and turn execution. Starting a Phone ru
 
 The compact hierarchy removes invisible and meaningless containers, prioritizes text and interactive nodes, assigns short IDs, and enforces element and serialized-byte limits. A `tap_element` action also carries the observation ID, so a screen change invalidates stale semantic coordinates.
 
+## Model experience
+
+Starting a run adds the dedicated Phone prompt and two Agent-scoped tools to the existing Harness Agent. `phone_observe` returns the foreground app, activity, compact hierarchy, screenshot attachment when supported, recent verified steps, and failure context. `phone_act` accepts one strict action and always returns a fresh post-action observation. The model never receives raw UIAutomator XML or arbitrary ADB shell access.
+
+The prompt prefix is stable for a run, while each compact observation changes with the phone screen. Element and serialized-byte limits cap hierarchy growth; screenshot attachments are used only when the selected model accepts image input. Text-only models can still operate hierarchy-backed controls but cannot reliably reason about image-only UI without a `PhoneVisionProvider`.
+
 ## Security model
 
 - The model cannot issue arbitrary ADB shell text. Provider-owned diagnostic commands use a closed `PhoneShellRequest` classification.
@@ -178,6 +208,14 @@ The compact hierarchy removes invisible and meaningless containers, prioritizes 
 - Device actions are real. Use a test device and a non-production account during evaluation.
 
 Report security issues according to [SECURITY.md](SECURITY.md).
+
+## Known limitations
+
+- UIAutomator can omit Canvas, game, image-only, and some WebView controls.
+- ADB text input for non-ASCII text depends on the Android build and active keyboard.
+- Wireless ADB latency and reliability depend on the network and the current Android debugging port.
+- Raw-coordinate actions cannot always be classified by semantic impact; use semantic elements and review approval prompts.
+- The MVP refreshes screenshots after observations and actions; it does not stream scrcpy video.
 
 ## Development
 
@@ -229,3 +267,5 @@ ADB text input is most reliable with a focused ordinary text field. Non-ASCII in
 ## License
 
 [MIT](LICENSE)
+
+The repository uses the [`dsh-plugin`](https://github.com/topics/dsh-plugin) topic so DSH community catalogs can discover it.

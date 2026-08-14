@@ -57,6 +57,14 @@
     "gui-agent",
     "mobile-automation"
   ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kunjinkao-os/dsh-phone-gui-agent.git"
+  },
+  "homepage": "https://github.com/kunjinkao-os/dsh-phone-gui-agent#readme",
+  "bugs": {
+    "url": "https://github.com/kunjinkao-os/dsh-phone-gui-agent/issues"
+  },
   "license": "MIT",
   "publishConfig": {
     "access": "public"

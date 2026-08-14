@@ -1,10 +1,28 @@
 # DeepSeek Harness Phone GUI Agent
 
+[![CI](https://github.com/kunjinkao-os/dsh-phone-gui-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/kunjinkao-os/dsh-phone-gui-agent/actions/workflows/ci.yml)
+[![DeepSeek Harness](https://img.shields.io/badge/DeepSeek%20Harness-0.1.0--rc.6-4B32C3)](https://github.com/deepseek-ai/deepseek-harness)
+[![Android](https://img.shields.io/badge/Android-ADB-3DDC84?logo=android&logoColor=white)](https://developer.android.com/tools/adb)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../LICENSE)
+
 [English](../README.md) | 中文
 
 `dsh-phone-gui-agent` 是一个可安装的 DeepSeek Harness Android 手机 GUI Agent 插件。它通过 ADB 控制真机或模拟器，在 Harness Web UI 中增加 Phone 标签页，并让每个任务严格执行“观察 → 决策 → 动作 → 验证”的循环。
 
 本仓库是单个可发布 npm 包。bundle patch 只插入一个 Cordis 插件行；该插件在同一生命周期下组合 ADB Provider、Phone Agent Consumer、Phone 工具、Typert Remote 适配器和浏览器客户端。
+
+## 快速开始
+
+连接并授权 Android 设备，然后把固定版本安装到 Harness Web profile：
+
+```bash
+adb devices -l
+dsh plugin --profile web add github:kunjinkao-os/dsh-phone-gui-agent#v0.1.0
+dsh --profile web --dump-config
+dsh --profile web
+```
+
+设备行必须显示 `device`。配置输出中必须出现 `# == dsh-phone-gui-agent` 层和一个 `dsh-phone-gui-agent` 插件行。打开 Web UI 中的非空会话，选择 **Phone**。操作包含账号或个人数据的设备前，请先阅读[前置条件](#前置条件)和[使用](#使用)。
 
 ## 兼容性
 
@@ -45,22 +63,22 @@
 
 不需要 root，也不需要向手机安装 APK。
 
-## 安装
+## 安装方式
 
-在本仓库上级目录执行：
+把本地 checkout 安装到标准 Web profile：
 
 ```bash
-dsh plugin --profile phone add ./dsh-phone-gui-agent
-dsh --profile phone --dump-config
-dsh --profile phone
+dsh plugin --profile web add ./dsh-phone-gui-agent
+dsh --profile web --dump-config
+dsh --profile web
 ```
 
 如果从 Harness 源码仓库运行，请把 `dsh` 替换为 `pnpm dsh`：
 
 ```bash
-pnpm dsh plugin --profile phone add ../dsh-phone-gui-agent
-pnpm dsh --profile phone --dump-config
-pnpm dsh --profile phone
+pnpm dsh plugin --profile web add ../dsh-phone-gui-agent
+pnpm dsh --profile web --dump-config
+pnpm dsh --profile web
 ```
 
 配置输出中应出现 `# == dsh-phone-gui-agent` 层和一个名为 `dsh-phone-gui-agent` 的插件行。打开 Web UI，进入一个非空会话，再选择 **Phone** 会话视图。Harness 在新会话仍显示空白 Hero 时会隐藏会话视图标签，因此从新会话测试时应先发送一条普通提示词。
@@ -68,10 +86,16 @@ pnpm dsh --profile phone
 仓库提交了预构建 `lib/`，因此固定 Git 提交安装时无需允许依赖构建脚本：
 
 ```bash
-dsh plugin --profile phone add github:OWNER/dsh-phone-gui-agent#COMMIT
+dsh plugin --profile web add github:kunjinkao-os/dsh-phone-gui-agent#v0.1.0
 ```
 
-能控制真实设备的插件应始终固定到明确提交。
+如需不可变的审查目标，可把发布标签替换为对应提交 SHA。也可以直接安装 Release tarball，不需要 Git 构建步骤：
+
+```bash
+dsh plugin --profile web add ./dsh-phone-gui-agent-0.1.0.tgz
+```
+
+安装能控制真实设备的插件时，应固定到经过审查的标签或提交。
 
 ## 无线 ADB
 
@@ -143,6 +167,12 @@ dsh.client 浏览器贡献
 
 压缩 hierarchy 会过滤不可见和无意义容器，优先保留文本与交互节点，为元素分配短 ID，并限制元素数和序列化字节数。`tap_element` 同时携带 observation ID；屏幕改变后，旧的语义坐标会被拒绝。
 
+## 模型体验
+
+启动 run 后，插件会向 Harness 现有 Agent 增加专用 Phone prompt 和两个 Agent 范围工具。`phone_observe` 返回前台应用、Activity、压缩 hierarchy、模型支持时的截图附件、最近验证步骤和失败上下文。`phone_act` 只接受一个严格 action，并始终返回新的动作后观察。模型不会看到原始 UIAutomator XML，也不能执行任意 ADB shell。
+
+一次 run 内的 prompt 前缀保持稳定，每轮压缩观察随手机画面变化。元素数和序列化字节上限约束 hierarchy 体积；只有选定模型接受图片输入时才使用截图附件。纯文本模型仍可操作 hierarchy 中的控件，但没有 `PhoneVisionProvider` 时无法可靠理解纯图片 UI。
+
 ## 安全模型
 
 - 模型不能提交任意 ADB shell 文本；底层诊断命令使用封闭的 `PhoneShellRequest` 分类。
@@ -152,6 +182,14 @@ dsh.client 浏览器贡献
 - 所有设备动作都是真实动作。评估时使用测试设备和非生产账号。
 
 安全问题请查看 [SECURITY.md](../SECURITY.md)。
+
+## 已知限制
+
+- UIAutomator 可能遗漏 Canvas、游戏、纯图片和部分 WebView 控件。
+- ADB 非 ASCII 文本输入行为取决于 Android 构建和当前输入法。
+- 无线 ADB 的延迟与可靠性取决于网络和当前 Android 调试端口。
+- 原始坐标动作不一定能按语义判断影响；应优先使用语义元素并核对审批提示。
+- MVP 在观察和动作后刷新截图，不提供 scrcpy 视频流。
 
 ## 开发与测试
 
@@ -203,3 +241,5 @@ ADB 文本输入对已聚焦的普通文本框最可靠。非 ASCII 输入取决
 ## 许可证
 
 [MIT](../LICENSE)
+
+仓库使用 [`dsh-plugin`](https://github.com/topics/dsh-plugin) topic，供 DSH 社区目录发现。
