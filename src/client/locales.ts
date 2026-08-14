@@ -2,7 +2,7 @@
 
 /** Simplified Chinese dictionary and key source of truth. */
 export const zh = {
-  'view.phone': '手机',
+  'view.phone': '移动端',
   'device.label': '设备',
   'device.refresh': '刷新设备',
   'device.connect': '连接',
@@ -35,7 +35,7 @@ export type PhoneAgentKey = keyof typeof zh
 
 /** English dictionary checked against the Chinese key set. */
 export const en = {
-  'view.phone': 'Phone',
+  'view.phone': 'Mobile',
   'device.label': 'Device',
   'device.refresh': 'Refresh devices',
   'device.connect': 'Connect',

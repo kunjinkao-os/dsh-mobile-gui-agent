@@ -2,7 +2,7 @@
 import type { ConvViewProps } from '@deepseek-ai/dsh-client-ui-conversation/client';
 import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots';
 import type { PhoneViewActions } from './types.ts';
-/** Full props of the Phone conversation view. */
+/** Full props of the Mobile conversation view. */
 export type PhoneAgentViewProps = ConvViewProps & InjectFace<PhoneViewActions> & PropsLocale<'phone-agent'>;
 /**
  * Render device selection, screenshot polling, lifecycle controls, and verified steps.

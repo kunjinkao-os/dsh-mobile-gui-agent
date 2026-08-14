@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Security fixes are applied to the latest released version of `dsh-phone-gui-agent`.
+Security fixes are applied to the latest released version of `dsh-mobile-gui-agent`.
 
 ## Reporting a vulnerability
 

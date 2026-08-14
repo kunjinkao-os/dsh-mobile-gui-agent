@@ -13,7 +13,7 @@ export { PhoneAgentService } from './agent/index.ts';
 export type { AdbPhoneConfig } from './adb/index.ts';
 export type { PhoneAgentConfig } from './agent/index.ts';
 /** Cordis plugin name used by loader diagnostics. */
-export declare const name = "phone-gui-agent";
+export declare const name = "mobile-gui-agent";
 /** Host services required by the composed Phone plugin. */
 export declare const inject: string[];
 /** Standalone bundle configuration grouped by provider and run policy. */

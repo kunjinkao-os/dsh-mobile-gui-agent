@@ -14,7 +14,7 @@ import css from './PhoneAgentView.module.css'
 const SCREEN_REFRESH_MS = 1_200
 const RUN_REFRESH_MS = 800
 
-/** Full props of the Phone conversation view. */
+/** Full props of the Mobile conversation view. */
 export type PhoneAgentViewProps = ConvViewProps & InjectFace<PhoneViewActions> & PropsLocale<'phone-agent'>
 
 function deviceLabel(device: PhoneDeviceInfo): string {

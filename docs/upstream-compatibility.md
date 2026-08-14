@@ -8,9 +8,9 @@ This repository was exported as a standalone DeepSeek Harness plugin against ups
 | --- | --- |
 | An installable plugin is an npm bundle package | `package.json` declares `dsh.bundle.patch` |
 | A bundle patch is a YAML array | `cordis.patch.yml` contains one `insert` operation |
-| Loader rows resolve the installed package name | The row uses `name: dsh-phone-gui-agent` |
+| Loader rows resolve the installed package name | The row uses `name: dsh-mobile-gui-agent` |
 | Browser plugins declare their client dependency graph | `package.json` declares `dsh.client`, `platform: web`, and required injected packages |
-| Host Remote descriptors use the package `./typert` export | `./typert` ships a checked-in generated Host face owned by `dsh-phone-gui-agent` |
+| Host Remote descriptors use the package `./typert` export | `./typert` ships a checked-in generated Host face owned by `dsh-mobile-gui-agent` |
 | Browser Remote calls mount the paired generated contribution | The browser client mounts `./remote` through `ctx.remote.$mount()` |
 | Out-of-tree packages cannot use workspace ranges | No dependency section contains `workspace:` |
 | Git installs need built output or an approved prepare script | The repository tracks `lib/`; it has no `prepare` script |
@@ -34,4 +34,4 @@ pnpm run verify:package
 pnpm pack
 ```
 
-The final acceptance also installs the generated tarball into an isolated published Harness `0.1.0-rc.6` Web profile, inspects `--dump-config`, loads the host and browser plugin graphs without the source monorepo's Phone packages, opens the Phone conversation view, and checks the browser error log. Upstream Harness deliberately hides conversation-view tabs while a session is still on the empty new-conversation hero; the Phone tab appears after the session becomes nonblank.
+The final acceptance also installs the generated tarball into an isolated published Harness `0.1.0-rc.6` Web profile, inspects `--dump-config`, loads the host and browser plugin graphs without the source monorepo's Phone packages, opens the Mobile conversation view, and checks the browser error log. Upstream Harness deliberately hides conversation-view tabs while a session is still on the empty new-conversation hero; the Mobile tab appears after the session becomes nonblank.

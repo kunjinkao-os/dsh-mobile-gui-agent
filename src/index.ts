@@ -17,7 +17,7 @@ export type { AdbPhoneConfig } from './adb/index.ts'
 export type { PhoneAgentConfig } from './agent/index.ts'
 
 /** Cordis plugin name used by loader diagnostics. */
-export const name = 'phone-gui-agent'
+export const name = 'mobile-gui-agent'
 
 /** Host services required by the composed Phone plugin. */
 export const inject = ['subprocess', 'agents', 'attachments', 'llm', 'systemPrompt', 'tools']

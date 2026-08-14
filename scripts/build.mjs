@@ -54,15 +54,15 @@ await build({
 
 const javascript = (await readFile(resolve(temporary, 'client.js'), 'utf8')).replace(/[ \t]+$/gmu, '')
 const css = await readFile(resolve(temporary, 'client.css'), 'utf8')
-const tagId = 'dsh-phone-gui-agent/PhoneAgentView.module.css'
+const tagId = 'dsh-mobile-gui-agent/PhoneAgentView.module.css'
 const client = [
-  `window.__ModuleLoader__.load({ id: ${JSON.stringify('dsh-phone-gui-agent')}, factory: (require) => {`,
+  `window.__ModuleLoader__.load({ id: ${JSON.stringify('dsh-mobile-gui-agent')}, factory: (require) => {`,
   'var module = { exports: {} }; var exports = module.exports;',
   `const css = ${JSON.stringify(css)};`,
   `const tagId = ${JSON.stringify(tagId)};`,
   'if (typeof document !== "undefined" && document.querySelector("style[data-plugin-css=" + JSON.stringify(tagId) + "]") === null) {',
   '  const tag = document.createElement("style");',
-  `  tag.dataset.plugin = ${JSON.stringify('dsh-phone-gui-agent')};`,
+  `  tag.dataset.plugin = ${JSON.stringify('dsh-mobile-gui-agent')};`,
   '  tag.dataset.pluginCss = tagId;',
   '  tag.textContent = css;',
   '  document.head.appendChild(tag);',

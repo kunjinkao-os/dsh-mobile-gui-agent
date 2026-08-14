@@ -1,7 +1,7 @@
 {
-  "name": "dsh-phone-gui-agent",
-  "version": "0.1.0",
-  "description": "Android Phone GUI Agent plugin for DeepSeek Harness with ADB control, verified iterative actions, approval, and a Web phone view",
+  "name": "dsh-mobile-gui-agent",
+  "version": "0.1.1",
+  "description": "Android Mobile GUI Agent plugin for DeepSeek Harness with ADB control, verified iterative actions, approval, and a Web mobile view",
   "type": "module",
   "main": "lib/index.js",
   "types": "lib/types/index.d.ts",
@@ -59,11 +59,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/kunjinkao-os/dsh-phone-gui-agent.git"
+    "url": "git+https://github.com/kunjinkao-os/dsh-mobile-gui-agent.git"
   },
-  "homepage": "https://github.com/kunjinkao-os/dsh-phone-gui-agent#readme",
+  "homepage": "https://github.com/kunjinkao-os/dsh-mobile-gui-agent#readme",
   "bugs": {
-    "url": "https://github.com/kunjinkao-os/dsh-phone-gui-agent/issues"
+    "url": "https://github.com/kunjinkao-os/dsh-mobile-gui-agent/issues"
   },
   "license": "MIT",
   "publishConfig": {

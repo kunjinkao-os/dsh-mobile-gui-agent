@@ -1,7 +1,7 @@
-# Standalone Android Phone GUI Agent bundle layer.
+# Standalone Android Mobile GUI Agent bundle layer.
 - insert:
-    - id: phone-gui-agent
-      name: dsh-phone-gui-agent
+    - id: mobile-gui-agent
+      name: dsh-mobile-gui-agent
       config:
         adb:
           adbPath: adb

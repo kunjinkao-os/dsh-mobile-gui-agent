@@ -8,10 +8,10 @@ const pkg = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8'))
 const patch = await readFile(resolve(root, 'cordis.patch.yml'), 'utf8')
 const clientBundle = await readFile(resolve(root, 'lib/client.js'), 'utf8')
 
-if (pkg.name !== 'dsh-phone-gui-agent') throw new Error('package name must match the Cordis plugin row')
+if (pkg.name !== 'dsh-mobile-gui-agent') throw new Error('package name must match the Cordis plugin row')
 if (pkg.dsh?.bundle?.patch !== './cordis.patch.yml') throw new Error('dsh.bundle.patch must name cordis.patch.yml')
 if (pkg.dsh?.client?.platform !== 'web') throw new Error('dsh.client.platform must be web')
-if (!patch.includes('name: dsh-phone-gui-agent')) throw new Error('bundle patch does not insert the package plugin')
+if (!patch.includes('name: dsh-mobile-gui-agent')) throw new Error('bundle patch does not insert the package plugin')
 if ((patch.match(/^\s*- id:/gmu) ?? []).length !== 1) throw new Error('standalone bundle must insert exactly one root plugin row')
 
 for (const section of ['dependencies', 'peerDependencies', 'devDependencies']) {

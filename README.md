@@ -1,13 +1,13 @@
-# DeepSeek Harness Phone GUI Agent
+# DeepSeek Harness Mobile GUI Agent
 
-[![CI](https://github.com/kunjinkao-os/dsh-phone-gui-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/kunjinkao-os/dsh-phone-gui-agent/actions/workflows/ci.yml)
+[![CI](https://github.com/kunjinkao-os/dsh-mobile-gui-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/kunjinkao-os/dsh-mobile-gui-agent/actions/workflows/ci.yml)
 [![DeepSeek Harness](https://img.shields.io/badge/DeepSeek%20Harness-0.1.0--rc.6-4B32C3)](https://github.com/deepseek-ai/deepseek-harness)
 [![Android](https://img.shields.io/badge/Android-ADB-3DDC84?logo=android&logoColor=white)](https://developer.android.com/tools/adb)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 English | [中文](docs/README.zh.md)
 
-`dsh-phone-gui-agent` is an installable DeepSeek Harness plugin for controlling Android devices through ADB. It adds a Phone tab to the Harness Web UI and drives every task through an observe → decide → act → verify loop.
+`dsh-mobile-gui-agent` is an installable DeepSeek Harness plugin for controlling Android devices through ADB. It adds a Mobile tab to the Harness Web UI and drives every task through an observe → decide → act → verify loop.
 
 The repository is a single publishable npm package. The bundle patch inserts one Cordis plugin row; that plugin composes the ADB Provider, the Phone Agent Consumer, the Phone tools, the Typert Remote adapter, and the browser client under one lifecycle.
 
@@ -17,12 +17,12 @@ Connect and authorize an Android device, then install the pinned release into th
 
 ```bash
 adb devices -l
-dsh plugin --profile web add github:kunjinkao-os/dsh-phone-gui-agent#v0.1.0
+dsh plugin --profile web add github:kunjinkao-os/dsh-mobile-gui-agent#v0.1.1
 dsh --profile web --dump-config
 dsh --profile web
 ```
 
-The device row must report `device`. The configuration dump must contain a `# == dsh-phone-gui-agent` layer and one `dsh-phone-gui-agent` row. Open a nonblank conversation in the Web UI and select **Phone**. See [Requirements](#requirements) and [Use](#use) before operating an account or a device containing personal data.
+The device row must report `device`. The configuration dump must contain a `# == dsh-mobile-gui-agent` layer and one `dsh-mobile-gui-agent` row. Open a nonblank conversation in the Web UI and select **Mobile**. See [Requirements](#requirements) and [Use](#use) before operating an account or a device containing personal data.
 
 ## Compatibility
 
@@ -42,7 +42,7 @@ The package follows the upstream `dsh.bundle.patch` and `dsh.client` manifests. 
 - One meaningful action per model turn followed by a fresh observation and deterministic verification
 - stale-element protection, adaptive screen stabilization, stuck detection, step and time limits, and recoverable ADB errors
 - Harness approval for semantic controls that can send, publish, delete, purchase, pay, transfer, call, install, or change account security
-- A Web Phone tab with device selection, wireless connection, screenshot refresh, task controls, action overlays, and verified steps
+- A Web Mobile tab with device selection, wireless connection, screenshot refresh, task controls, action overlays, and verified steps
 - A fake device and scripted state transitions for keyless Agent-loop tests
 
 This plugin does not install an Android accessibility service. It combines ADB screenshots with the hierarchy produced by Android UIAutomator. Custom Canvas, WebView, game, and image-only controls may be visible in the screenshot even when they are absent from the hierarchy; the Agent can use vision-capable model input or an optional `PhoneVisionProvider` for those screens.
@@ -59,7 +59,7 @@ This plugin does not install an Android accessibility service. It combines ADB s
    ```
 
    The selected row must report `device`, not `offline` or `unauthorized`.
-5. Use a DeepSeek Harness Web profile. The Phone tab is a browser client contribution and therefore is not shown by a headless-only profile.
+5. Use a DeepSeek Harness Web profile. The Mobile tab is a browser client contribution and therefore is not shown by a headless-only profile.
 
 Root access and an APK installed on the phone are not required.
 
@@ -68,7 +68,7 @@ Root access and an APK installed on the phone are not required.
 To install a local checkout into the standard Web profile:
 
 ```bash
-dsh plugin --profile web add ./dsh-phone-gui-agent
+dsh plugin --profile web add ./dsh-mobile-gui-agent
 dsh --profile web --dump-config
 dsh --profile web
 ```
@@ -76,23 +76,23 @@ dsh --profile web
 When running Harness from its source checkout, use `pnpm dsh` in place of `dsh`:
 
 ```bash
-pnpm dsh plugin --profile web add ../dsh-phone-gui-agent
+pnpm dsh plugin --profile web add ../dsh-mobile-gui-agent
 pnpm dsh --profile web --dump-config
 pnpm dsh --profile web
 ```
 
-The dump must contain a `# == dsh-phone-gui-agent` layer and one row named `dsh-phone-gui-agent`. Open the Web UI, select a nonblank conversation, then select the **Phone** conversation view. Harness hides conversation-view tabs while a new conversation still shows its empty hero, so send an ordinary prompt first when testing from a new conversation.
+The dump must contain a `# == dsh-mobile-gui-agent` layer and one row named `dsh-mobile-gui-agent`. Open the Web UI, select a nonblank conversation, then select the **Mobile** conversation view. Harness hides conversation-view tabs while a new conversation still shows its empty hero, so send an ordinary prompt first when testing from a new conversation.
 
 Built `lib/` artifacts are tracked so a pinned Git checkout can be installed without allowing a dependency build script:
 
 ```bash
-dsh plugin --profile web add github:kunjinkao-os/dsh-phone-gui-agent#v0.1.0
+dsh plugin --profile web add github:kunjinkao-os/dsh-mobile-gui-agent#v0.1.1
 ```
 
 For an immutable review target, replace the release tag with its commit SHA. A release tarball can also be installed without a Git build step:
 
 ```bash
-dsh plugin --profile web add ./dsh-phone-gui-agent-0.1.0.tgz
+dsh plugin --profile web add ./dsh-mobile-gui-agent-0.1.1.tgz
 ```
 
 Pin a reviewed tag or commit when installing a plugin that can control a real device.
@@ -102,16 +102,16 @@ Pin a reviewed tag or commit when installing a plugin that can control a real de
 Pair the phone with the Android Platform Tools when the Android version requires pairing, then either connect before starting Harness:
 
 ```bash
-adb connect PHONE_IP:PORT
+adb connect DEVICE_IP:PORT
 adb devices -l
 ```
 
-or enter `PHONE_IP:PORT` in the Phone tab and select **Connect**. The computer and phone must be able to reach each other, and the wireless debugging port may change after Android restarts wireless debugging.
+or enter `DEVICE_IP:PORT` in the Mobile tab and select **Connect**. The computer and Android device must be able to reach each other, and the wireless debugging port may change after Android restarts wireless debugging.
 
 ## Use
 
 1. Open a nonblank Harness conversation. If it is new, send one ordinary prompt first so Harness reveals conversation-view tabs.
-2. Select the **Phone** view.
+2. Select the **Mobile** view.
 3. Select a connected device and refresh the screenshot.
 4. Enter a task, for example:
 
@@ -138,8 +138,8 @@ The last example requires approval before the semantic Send control is activated
 The bundle supplies safe defaults in [`cordis.patch.yml`](cordis.patch.yml). Override the complete plugin row in the profile's `cordis.patch.yml` because Harness patch rows replace, rather than deep-merge, their `config` value.
 
 ```yaml
-- id: phone-gui-agent
-  name: dsh-phone-gui-agent
+- id: mobile-gui-agent
+  name: dsh-mobile-gui-agent
   config:
     adb:
       adbPath: adb
@@ -178,7 +178,7 @@ The bundle supplies safe defaults in [`cordis.patch.yml`](cordis.patch.yml). Ove
 
 ```text
 dsh.bundle patch
-└── dsh-phone-gui-agent (one Cordis Loader row)
+└── dsh-mobile-gui-agent (one Cordis Loader row)
     ├── AdbPhoneDeviceRegistry       provides ctx.phone
     ├── PhoneAgentService            provides ctx.phoneRuns
     │   └── Agent-scoped tools       phone_observe + phone_act
@@ -186,7 +186,7 @@ dsh.bundle patch
 
 dsh.client browser contribution
 ├── mounts generated phoneAgent Typert Remote descriptors
-└── registers the Phone conversation view
+└── registers the Mobile conversation view
 ```
 
 The existing Harness Agent owns planning and turn execution. Starting a Phone run installs only Agent-scoped Phone tools and the dedicated Phone system prompt. Each `phone_act` performs a fresh pre-action capture, validates the strict action, resolves semantic element bounds, requests approval if needed, executes through `PhoneDevice`, waits for a stable screen, captures again, verifies the result, and returns the new observation to the same Agent loop.
@@ -244,7 +244,7 @@ The mutation check can press Home, Back, tap, swipe, and enter text on the selec
 
 ## Troubleshooting
 
-### The Phone tab is missing
+### The Mobile tab is missing
 
 Confirm the plugin was added to the same Web profile you started, inspect `--dump-config`, and hard-refresh the browser after installation. A headless profile has no browser conversation views. On the empty new-conversation hero, send one ordinary prompt first; upstream Harness shows conversation-view tabs only after that session becomes nonblank.
 

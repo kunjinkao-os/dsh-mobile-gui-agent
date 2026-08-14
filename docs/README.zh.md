@@ -1,13 +1,13 @@
-# DeepSeek Harness Phone GUI Agent
+# DeepSeek Harness Mobile GUI Agent
 
-[![CI](https://github.com/kunjinkao-os/dsh-phone-gui-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/kunjinkao-os/dsh-phone-gui-agent/actions/workflows/ci.yml)
+[![CI](https://github.com/kunjinkao-os/dsh-mobile-gui-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/kunjinkao-os/dsh-mobile-gui-agent/actions/workflows/ci.yml)
 [![DeepSeek Harness](https://img.shields.io/badge/DeepSeek%20Harness-0.1.0--rc.6-4B32C3)](https://github.com/deepseek-ai/deepseek-harness)
 [![Android](https://img.shields.io/badge/Android-ADB-3DDC84?logo=android&logoColor=white)](https://developer.android.com/tools/adb)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../LICENSE)
 
 [English](../README.md) | 中文
 
-`dsh-phone-gui-agent` 是一个可安装的 DeepSeek Harness Android 手机 GUI Agent 插件。它通过 ADB 控制真机或模拟器，在 Harness Web UI 中增加 Phone 标签页，并让每个任务严格执行“观察 → 决策 → 动作 → 验证”的循环。
+`dsh-mobile-gui-agent` 是一个可安装的 DeepSeek Harness Android 移动端 GUI Agent 插件。它通过 ADB 控制真机或模拟器，在 Harness Web UI 中增加 Mobile 标签页，并让每个任务严格执行“观察 → 决策 → 动作 → 验证”的循环。
 
 本仓库是单个可发布 npm 包。bundle patch 只插入一个 Cordis 插件行；该插件在同一生命周期下组合 ADB Provider、Phone Agent Consumer、Phone 工具、Typert Remote 适配器和浏览器客户端。
 
@@ -17,12 +17,12 @@
 
 ```bash
 adb devices -l
-dsh plugin --profile web add github:kunjinkao-os/dsh-phone-gui-agent#v0.1.0
+dsh plugin --profile web add github:kunjinkao-os/dsh-mobile-gui-agent#v0.1.1
 dsh --profile web --dump-config
 dsh --profile web
 ```
 
-设备行必须显示 `device`。配置输出中必须出现 `# == dsh-phone-gui-agent` 层和一个 `dsh-phone-gui-agent` 插件行。打开 Web UI 中的非空会话，选择 **Phone**。操作包含账号或个人数据的设备前，请先阅读[前置条件](#前置条件)和[使用](#使用)。
+设备行必须显示 `device`。配置输出中必须出现 `# == dsh-mobile-gui-agent` 层和一个 `dsh-mobile-gui-agent` 插件行。打开 Web UI 中的非空会话，选择 **移动端**。操作包含账号或个人数据的设备前，请先阅读[前置条件](#前置条件)和[使用](#使用)。
 
 ## 兼容性
 
@@ -42,7 +42,7 @@ dsh --profile web
 - 每个模型回合只执行一个有意义动作，随后重新观察并确定性验证
 - 过期元素保护、自适应稳定等待、卡住检测、步骤与时间限制、可恢复 ADB 错误
 - 对发送、发布、删除、购买、支付、转账、拨号、安装和账号安全修改等语义控件复用 Harness 审批
-- Web Phone 标签页：设备选择、无线连接、截图刷新、开始/暂停/继续/停止、动作覆盖框和验证步骤
+- Web Mobile 标签页：设备选择、无线连接、截图刷新、开始/暂停/继续/停止、动作覆盖框和验证步骤
 - 用于无密钥 CI 的 FakePhoneDevice 与脚本化页面状态
 
 本插件不安装 Android 无障碍服务。它组合 ADB 截图与 Android UIAutomator hierarchy。Canvas、WebView、游戏和纯图片控件可能能在截图中看到，却不存在于 hierarchy；此时 Agent 可使用支持视觉输入的模型，或由其他插件提供可选的 `PhoneVisionProvider`。
@@ -68,7 +68,7 @@ dsh --profile web
 把本地 checkout 安装到标准 Web profile：
 
 ```bash
-dsh plugin --profile web add ./dsh-phone-gui-agent
+dsh plugin --profile web add ./dsh-mobile-gui-agent
 dsh --profile web --dump-config
 dsh --profile web
 ```
@@ -76,23 +76,23 @@ dsh --profile web
 如果从 Harness 源码仓库运行，请把 `dsh` 替换为 `pnpm dsh`：
 
 ```bash
-pnpm dsh plugin --profile web add ../dsh-phone-gui-agent
+pnpm dsh plugin --profile web add ../dsh-mobile-gui-agent
 pnpm dsh --profile web --dump-config
 pnpm dsh --profile web
 ```
 
-配置输出中应出现 `# == dsh-phone-gui-agent` 层和一个名为 `dsh-phone-gui-agent` 的插件行。打开 Web UI，进入一个非空会话，再选择 **Phone** 会话视图。Harness 在新会话仍显示空白 Hero 时会隐藏会话视图标签，因此从新会话测试时应先发送一条普通提示词。
+配置输出中应出现 `# == dsh-mobile-gui-agent` 层和一个名为 `dsh-mobile-gui-agent` 的插件行。打开 Web UI，进入一个非空会话，再选择 **移动端** 会话视图。Harness 在新会话仍显示空白 Hero 时会隐藏会话视图标签，因此从新会话测试时应先发送一条普通提示词。
 
 仓库提交了预构建 `lib/`，因此固定 Git 提交安装时无需允许依赖构建脚本：
 
 ```bash
-dsh plugin --profile web add github:kunjinkao-os/dsh-phone-gui-agent#v0.1.0
+dsh plugin --profile web add github:kunjinkao-os/dsh-mobile-gui-agent#v0.1.1
 ```
 
 如需不可变的审查目标，可把发布标签替换为对应提交 SHA。也可以直接安装 Release tarball，不需要 Git 构建步骤：
 
 ```bash
-dsh plugin --profile web add ./dsh-phone-gui-agent-0.1.0.tgz
+dsh plugin --profile web add ./dsh-mobile-gui-agent-0.1.1.tgz
 ```
 
 安装能控制真实设备的插件时，应固定到经过审查的标签或提交。
@@ -102,16 +102,16 @@ dsh plugin --profile web add ./dsh-phone-gui-agent-0.1.0.tgz
 如果 Android 版本要求配对，先使用 Platform Tools 完成配对。可以在启动 Harness 前连接：
 
 ```bash
-adb connect PHONE_IP:PORT
+adb connect DEVICE_IP:PORT
 adb devices -l
 ```
 
-也可以在 Phone 标签页输入 `PHONE_IP:PORT` 后点击 **Connect**。电脑和手机必须网络互通；Android 重启无线调试后端口可能变化。
+也可以在 Mobile 标签页输入 `DEVICE_IP:PORT` 后点击 **Connect**。电脑和 Android 设备必须网络互通；Android 重启无线调试后端口可能变化。
 
 ## 使用
 
 1. 打开一个非空 Harness 会话；新会话应先发送一条普通提示词，让 Harness 显示会话视图标签。
-2. 选择 **Phone** 视图。
+2. 选择 **移动端** 视图。
 3. 选择已连接设备并刷新截图。
 4. 输入任务，例如：
 
@@ -152,7 +152,7 @@ adb devices -l
 
 ```text
 dsh.bundle patch
-└── dsh-phone-gui-agent（一个 Cordis Loader 行）
+└── dsh-mobile-gui-agent（一个 Cordis Loader 行）
     ├── AdbPhoneDeviceRegistry       提供 ctx.phone
     ├── PhoneAgentService            提供 ctx.phoneRuns
     │   └── Agent 范围工具           phone_observe + phone_act
@@ -218,7 +218,7 @@ DSH_PHONE_ADB_INTEGRATION_DEVICE=emulator-5554 DSH_PHONE_ADB_MUTATION_TESTS=1 pn
 
 ## 故障排查
 
-### 看不到 Phone 标签页
+### 看不到 Mobile 标签页
 
 确认插件安装到了当前启动的 Web profile，检查 `--dump-config`，安装后强制刷新浏览器。headless profile 没有浏览器会话视图。新会话空白 Hero 中看不到标签时，先发送一条普通提示词；上游 Harness 只在会话变为非空后显示会话视图标签。
 

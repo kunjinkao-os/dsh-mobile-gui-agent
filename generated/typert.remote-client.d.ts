@@ -3,8 +3,8 @@ import type {
   RemoteResult,
   TypertRemoteContribution,
 } from '@deepseek-ai/dsh-typert-protocol'
-import type { PhoneScreenshotResponse } from 'dsh-phone-gui-agent/remote-types'
-import type { PhoneDeviceId, PhoneDeviceInfo, PhoneRunView, StartPhoneRunRequest } from 'dsh-phone-gui-agent/types'
+import type { PhoneScreenshotResponse } from 'dsh-mobile-gui-agent/remote-types'
+import type { PhoneDeviceId, PhoneDeviceInfo, PhoneRunView, StartPhoneRunRequest } from 'dsh-mobile-gui-agent/types'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 
 declare module '@deepseek-ai/dsh-typert-protocol' {

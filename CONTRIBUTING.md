@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for improving `dsh-phone-gui-agent`.
+Thanks for improving `dsh-mobile-gui-agent`.
 
 ## Development setup
 
