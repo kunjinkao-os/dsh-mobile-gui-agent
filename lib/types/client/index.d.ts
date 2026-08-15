@@ -2,7 +2,9 @@
 import type { ClientContext } from '@deepseek-ai/dsh-client-runtime/client';
 import { type PhoneAgentKey } from './locales.ts';
 export { PhoneAgentView } from './PhoneAgentView.tsx';
-export type { PhoneAgentViewProps } from './PhoneAgentView.tsx';
+export type { PhoneAgentPanelProps, PhoneAgentViewProps } from './PhoneAgentView.tsx';
+export { MobileLauncher } from './MobileLauncher.tsx';
+export type { MobileLauncherProps } from './MobileLauncher.tsx';
 export { describePhoneAction, phoneActionOverlay } from './view-model.ts';
 export type { PhoneOverlay } from './view-model.ts';
 declare module '@deepseek-ai/dsh-client-ui-slots' {

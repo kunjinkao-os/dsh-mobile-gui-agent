@@ -8,7 +8,7 @@
 
 [English](../README.md) | 中文
 
-`dsh-mobile-gui-agent` 是一个可安装的 DeepSeek Harness Android 移动端 GUI Agent 插件。它通过 ADB 控制真机或模拟器，在 Harness Web UI 中增加 Mobile 标签页，并让每个任务严格执行“观察 → 决策 → 动作 → 验证”的循环。
+`dsh-mobile-gui-agent` 是一个可安装的 DeepSeek Harness Android GUI Agent 插件。它通过 ADB 控制真机或模拟器，在 Harness Web UI 中增加 **mobile_gui_agent** 入口，并让每个任务严格执行“观察 → 决策 → 动作 → 验证”的循环。
 
 本仓库是单个可发布 npm 包。bundle patch 只插入一个 Cordis 插件行；该插件在同一生命周期下组合 ADB Provider、Phone Agent Consumer、Phone 工具、Typert Remote 适配器和浏览器客户端。
 
@@ -23,7 +23,18 @@ dsh --profile web --dump-config
 dsh --profile web
 ```
 
-设备行必须显示 `device`。配置输出中必须出现 `# == dsh-mobile-gui-agent` 层和一个 `dsh-mobile-gui-agent` 插件行。打开 Web UI 中的非空会话，选择 **移动端**。操作包含账号或个人数据的设备前，请先阅读[前置条件](#前置条件)和[使用](#使用)。
+设备行必须显示 `device`。配置输出中必须出现 `# == dsh-mobile-gui-agent` 层和一个 `dsh-mobile-gui-agent` 插件行。推荐先在 Harness 普通对话框发送一条简短消息，再点击 **mobile_gui_agent**，并在其中的**任务**输入框填写真实手机命令。不要把手机命令直接输入 Harness 普通对话框。操作包含账号或个人数据的设备前，请先阅读[前置条件](#前置条件)和[使用](#使用)。
+
+## 推荐操作流程
+
+1. 选择工作区，在 Harness 普通对话框发送一条简短的初始化消息，例如“准备使用手机任务”。
+2. 点击会话顶部的 **mobile_gui_agent** 标签页。
+3. 选择已连接设备，只在 **mobile_gui_agent** 内的**任务**输入框填写真实手机命令。
+4. 点击 **Start**，查看经过验证的执行步骤。不要把手机命令发送到 Harness 普通对话框。
+
+空白会话的输入框工具栏仍提供快捷入口，但以上流程能更清楚地区分 Harness 对话消息与手机任务。
+
+![mobile_gui_agent 设置并启用 12:00 闹钟](images/mobile-gui-agent-alarm-task.png)
 
 ## 兼容性
 
@@ -43,7 +54,7 @@ dsh --profile web
 - 每个模型回合只执行一个有意义动作，随后重新观察并确定性验证
 - 过期元素保护、自适应稳定等待、卡住检测、步骤与时间限制、可恢复 ADB 错误
 - 对发送、发布、删除、购买、支付、转账、拨号、安装和账号安全修改等语义控件复用 Harness 审批
-- Web Mobile 标签页：设备选择、无线连接、截图刷新、开始/暂停/继续/停止、动作覆盖框和验证步骤
+- 空白会话 **mobile_gui_agent** 入口与 Web 会话标签页：设备选择、无线连接、截图刷新、开始/暂停/继续/停止、动作覆盖框和验证步骤
 - 用于无密钥 CI 的 FakePhoneDevice 与脚本化页面状态
 
 本插件不安装 Android 无障碍服务。它组合 ADB 截图与 Android UIAutomator hierarchy。Canvas、WebView、游戏和纯图片控件可能能在截图中看到，却不存在于 hierarchy；此时 Agent 可使用支持视觉输入的模型，或由其他插件提供可选的 `PhoneVisionProvider`。
@@ -60,7 +71,7 @@ dsh --profile web
    ```
 
    目标行必须是 `device`，不能是 `offline` 或 `unauthorized`。
-5. 使用 DeepSeek Harness Web profile。Phone 是浏览器客户端贡献，纯 headless profile 不会显示该标签页。
+5. 使用 DeepSeek Harness Web profile。**mobile_gui_agent** 是浏览器客户端贡献，纯 headless profile 不会显示该入口。
 
 观察、导航和可打印 ASCII 输入不需要 root，也不要求手机安装 APK。Unicode 输入使用外部 ADB Keyboard helper（`com.android.adbkeyboard/.AdbIME`）。只要 helper 已安装，插件即使在它未启用时也能发现它，并仅在本次 Unicode 输入期间临时启用和选中，完成后恢复用户原输入法及启用状态；模型无需先执行初始化，用户也无需手工切换。helper 确实缺失时，可用 `adb.unicodeImeApkPath` 配置一个已审查 APK 在宿主机上的绝对路径；插件不会下载 APK，安装仍然需要 Harness 显式审批。
 
@@ -82,7 +93,7 @@ pnpm dsh --profile web --dump-config
 pnpm dsh --profile web
 ```
 
-配置输出中应出现 `# == dsh-mobile-gui-agent` 层和一个名为 `dsh-mobile-gui-agent` 的插件行。打开 Web UI，进入一个非空会话，再选择 **移动端** 会话视图。Harness 在新会话仍显示空白 Hero 时会隐藏会话视图标签，因此从新会话测试时应先发送一条普通提示词。
+配置输出中应出现 `# == dsh-mobile-gui-agent` 层和一个名为 `dsh-mobile-gui-agent` 的插件行。打开 Web UI 并选择工作区。空白会话的输入框工具栏可以立即打开任务面板；推荐先在普通对话框发送一条简短初始化消息，让会话进入非空状态，再点击常规 **mobile_gui_agent** 标签页并在其中输入手机任务。
 
 仓库提交了预构建 `lib/`，因此固定 Git 提交安装时无需允许依赖构建脚本：
 
@@ -107,14 +118,14 @@ adb connect DEVICE_IP:PORT
 adb devices -l
 ```
 
-也可以在 Mobile 标签页输入 `DEVICE_IP:PORT` 后点击 **Connect**。电脑和 Android 设备必须网络互通；Android 重启无线调试后端口可能变化。
+也可以在 **mobile_gui_agent** 面板输入 `DEVICE_IP:PORT` 后点击 **Connect**。电脑和 Android 设备必须网络互通；Android 重启无线调试后端口可能变化。
 
 ## 使用
 
-1. 打开一个非空 Harness 会话；新会话应先发送一条普通提示词，让 Harness 显示会话视图标签。
-2. 选择 **移动端** 视图。
+1. 打开 Harness 会话，在普通对话框发送一条简短初始化消息，例如“准备使用手机任务”。
+2. 点击会话顶部的 **mobile_gui_agent** 标签页；空白会话的输入框工具栏入口仍可作为备用方式。
 3. 选择已连接设备并刷新截图。
-4. 输入任务，例如：
+4. 在 **mobile_gui_agent** 的**任务**输入框填写真实手机命令，不要在 Harness 普通对话框中填写。例如：
 
    ```text
    打开设置并进入 Wi-Fi 页面
@@ -162,7 +173,8 @@ dsh.bundle patch
 
 dsh.client 浏览器贡献
 ├── 挂载生成的 phoneAgent Typert Remote 描述
-└── 注册 Phone 会话视图
+├── 注册 mobile_gui_agent 会话视图
+└── 注册空白会话 mobile_gui_agent 快捷入口
 ```
 
 规划与回合执行仍由 Harness 现有 Agent 负责。启动 Phone run 后，插件只在该 Agent 范围安装 Phone 工具和专用 system prompt。每次 `phone_act` 会重新获取动作前状态、验证严格 action、解析元素边界、按需审批、通过 `PhoneDevice` 执行、等待画面稳定、再次获取状态、验证结果，再把新观察交回同一 Agent loop。
@@ -221,9 +233,9 @@ DSH_PHONE_ADB_INTEGRATION_DEVICE=emulator-5554 DSH_PHONE_ADB_MUTATION_TESTS=1 pn
 
 ## 故障排查
 
-### 看不到 Mobile 标签页
+### 看不到 `mobile_gui_agent` 入口
 
-确认插件安装到了当前启动的 Web profile，检查 `--dump-config`，安装后强制刷新浏览器。headless profile 没有浏览器会话视图。新会话空白 Hero 中看不到标签时，先发送一条普通提示词；上游 Harness 只在会话变为非空后显示会话视图标签。
+确认插件安装到了当前启动的 Web profile，检查 `--dump-config`，安装后强制刷新浏览器。headless profile 没有浏览器会话视图。空白新会话中，Harness 仍会隐藏常规标签栏，但选择工作区后，输入框工具栏里应显示插件提供的 **mobile_gui_agent** 按钮；点击它即可直接打开任务面板。
 
 ### `device unauthorized`
 

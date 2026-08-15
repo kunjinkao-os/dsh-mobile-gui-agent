@@ -2,6 +2,8 @@
 /** Simplified Chinese dictionary and key source of truth. */
 export declare const zh: {
     'view.phone': string;
+    'launcher.open': string;
+    'launcher.close': string;
     'device.label': string;
     'device.refresh': string;
     'device.connect': string;
@@ -33,6 +35,8 @@ export type PhoneAgentKey = keyof typeof zh;
 /** English dictionary checked against the Chinese key set. */
 export declare const en: {
     'view.phone': string;
+    'launcher.open': string;
+    'launcher.close': string;
     'device.label': string;
     'device.refresh': string;
     'device.connect': string;

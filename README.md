@@ -8,7 +8,7 @@
 
 English | [中文](docs/README.zh.md)
 
-`dsh-mobile-gui-agent` is an installable DeepSeek Harness plugin for controlling Android devices through ADB. It adds a Mobile tab to the Harness Web UI and drives every task through an observe → decide → act → verify loop.
+`dsh-mobile-gui-agent` is an installable DeepSeek Harness plugin for controlling Android devices through ADB. It adds a **mobile_gui_agent** entry to the Harness Web UI and drives every task through an observe → decide → act → verify loop.
 
 The repository is a single publishable npm package. The bundle patch inserts one Cordis plugin row; that plugin composes the ADB Provider, the Phone Agent Consumer, the Phone tools, the Typert Remote adapter, and the browser client under one lifecycle.
 
@@ -23,7 +23,18 @@ dsh --profile web --dump-config
 dsh --profile web
 ```
 
-The device row must report `device`. The configuration dump must contain a `# == dsh-mobile-gui-agent` layer and one `dsh-mobile-gui-agent` row. Open a nonblank conversation in the Web UI and select **Mobile**. See [Requirements](#requirements) and [Use](#use) before operating an account or a device containing personal data.
+The device row must report `device`. The configuration dump must contain a `# == dsh-mobile-gui-agent` layer and one `dsh-mobile-gui-agent` row. For the clearest workflow, send one short ordinary message in the Harness conversation first, then select **mobile_gui_agent** and enter the real phone command in its **Task** field. Do not enter the phone command in the ordinary Harness conversation composer. See [Requirements](#requirements) and [Use](#use) before operating an account or a device containing personal data.
+
+## Recommended workflow
+
+1. Select a workspace and send a short initialization message in the ordinary Harness conversation, for example `Prepare a mobile task`.
+2. Select the **mobile_gui_agent** conversation tab.
+3. Select the connected device and enter the actual phone command only in the **Task** field inside **mobile_gui_agent**.
+4. Select **Start** and follow the verified steps. Do not send the phone command through the ordinary conversation composer.
+
+The blank-session toolbar launcher is also available, but the flow above makes the separation between Harness conversation messages and phone tasks explicit.
+
+![mobile_gui_agent setting and enabling a 12:00 alarm](docs/images/mobile-gui-agent-alarm-task.png)
 
 ## Compatibility
 
@@ -43,7 +54,7 @@ The package follows the upstream `dsh.bundle.patch` and `dsh.client` manifests. 
 - One meaningful action per model turn followed by a fresh observation and deterministic verification
 - stale-element protection, adaptive screen stabilization, stuck detection, step and time limits, and recoverable ADB errors
 - Harness approval for semantic controls that can send, publish, delete, purchase, pay, transfer, call, install, or change account security
-- A Web Mobile tab with device selection, wireless connection, screenshot refresh, task controls, action overlays, and verified steps
+- A blank-session **mobile_gui_agent** launcher and Web conversation tab with device selection, wireless connection, screenshot refresh, task controls, action overlays, and verified steps
 - A fake device and scripted state transitions for keyless Agent-loop tests
 
 This plugin does not install an Android accessibility service. It combines ADB screenshots with the hierarchy produced by Android UIAutomator. Custom Canvas, WebView, game, and image-only controls may be visible in the screenshot even when they are absent from the hierarchy; the Agent can use vision-capable model input or an optional `PhoneVisionProvider` for those screens.
@@ -60,7 +71,7 @@ This plugin does not install an Android accessibility service. It combines ADB s
    ```
 
    The selected row must report `device`, not `offline` or `unauthorized`.
-5. Use a DeepSeek Harness Web profile. The Mobile tab is a browser client contribution and therefore is not shown by a headless-only profile.
+5. Use a DeepSeek Harness Web profile. The **mobile_gui_agent** entry is a browser client contribution and therefore is not shown by a headless-only profile.
 
 Root access and an APK installed on the phone are not required for observation, navigation, or printable ASCII input. Unicode input uses the external ADB Keyboard helper (`com.android.adbkeyboard/.AdbIME`). When that helper is installed, the plugin discovers it even if it is disabled, enables and selects it only for the Unicode operation, then restores the user's previous IME and enabled set. No model setup action or user interaction is needed. If the helper is truly absent, configure an absolute host path to a reviewed APK with `adb.unicodeImeApkPath`; the plugin never downloads an APK, and installation still requires explicit Harness approval.
 
@@ -82,7 +93,7 @@ pnpm dsh --profile web --dump-config
 pnpm dsh --profile web
 ```
 
-The dump must contain a `# == dsh-mobile-gui-agent` layer and one row named `dsh-mobile-gui-agent`. Open the Web UI, select a nonblank conversation, then select the **Mobile** conversation view. Harness hides conversation-view tabs while a new conversation still shows its empty hero, so send an ordinary prompt first when testing from a new conversation.
+The dump must contain a `# == dsh-mobile-gui-agent` layer and one row named `dsh-mobile-gui-agent`. Open the Web UI and select a workspace. The blank-session toolbar launcher can open the task panel immediately. For the recommended workflow, first send a short ordinary message to create a nonblank conversation, then select the regular **mobile_gui_agent** tab and enter the phone task there.
 
 Built `lib/` artifacts are tracked so a pinned Git checkout can be installed without allowing a dependency build script:
 
@@ -107,14 +118,14 @@ adb connect DEVICE_IP:PORT
 adb devices -l
 ```
 
-or enter `DEVICE_IP:PORT` in the Mobile tab and select **Connect**. The computer and Android device must be able to reach each other, and the wireless debugging port may change after Android restarts wireless debugging.
+or enter `DEVICE_IP:PORT` in the **mobile_gui_agent** panel and select **Connect**. The computer and Android device must be able to reach each other, and the wireless debugging port may change after Android restarts wireless debugging.
 
 ## Use
 
-1. Open a nonblank Harness conversation. If it is new, send one ordinary prompt first so Harness reveals conversation-view tabs.
-2. Select the **Mobile** view.
+1. Open a Harness conversation and send a short initialization message, for example `Prepare a mobile task`.
+2. Select the **mobile_gui_agent** conversation tab. The blank-session toolbar launcher remains available as an alternative.
 3. Select a connected device and refresh the screenshot.
-4. Enter a task, for example:
+4. Enter the actual phone task in the **Task** field inside **mobile_gui_agent**, not in the ordinary Harness conversation composer. For example:
 
    ```text
    Open Settings and go to the Wi-Fi page
@@ -190,7 +201,8 @@ dsh.bundle patch
 
 dsh.client browser contribution
 ├── mounts generated phoneAgent Typert Remote descriptors
-└── registers the Mobile conversation view
+├── registers the mobile_gui_agent conversation view
+└── registers the blank-session mobile_gui_agent launcher
 ```
 
 The existing Harness Agent owns planning and turn execution. Starting a Phone run installs only Agent-scoped Phone tools and the dedicated Phone system prompt. Each `phone_act` performs a fresh pre-action capture, validates the strict action, resolves semantic element bounds, requests approval if needed, executes through `PhoneDevice`, waits for a stable screen, captures again, verifies the result, and returns the new observation to the same Agent loop.
@@ -249,9 +261,9 @@ The mutation check can press Home, Back, tap, swipe, and enter text on the selec
 
 ## Troubleshooting
 
-### The Mobile tab is missing
+### The `mobile_gui_agent` entry is missing
 
-Confirm the plugin was added to the same Web profile you started, inspect `--dump-config`, and hard-refresh the browser after installation. A headless profile has no browser conversation views. On the empty new-conversation hero, send one ordinary prompt first; upstream Harness shows conversation-view tabs only after that session becomes nonblank.
+Confirm the plugin was added to the same Web profile you started, inspect `--dump-config`, and hard-refresh the browser after installation. A headless profile has no browser conversation views. On the empty new-conversation hero, the regular tab strip remains hidden by Harness, but the plugin's **mobile_gui_agent** button should appear in the composer toolbar after a workspace is selected; use it to open the task panel directly.
 
 ### `device unauthorized`
 

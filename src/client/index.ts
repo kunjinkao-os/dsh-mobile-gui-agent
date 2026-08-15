@@ -6,12 +6,15 @@ import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { PhoneDeviceId } from '../core/client.ts'
 import phoneAgentRemote from '../../generated/typert.remote-client.js'
+import { MobileLauncher } from './MobileLauncher.tsx'
 import { PhoneAgentView } from './PhoneAgentView.tsx'
 import { en, zh, type PhoneAgentKey } from './locales.ts'
 import type { PhoneViewActions } from './types.ts'
 
 export { PhoneAgentView } from './PhoneAgentView.tsx'
-export type { PhoneAgentViewProps } from './PhoneAgentView.tsx'
+export type { PhoneAgentPanelProps, PhoneAgentViewProps } from './PhoneAgentView.tsx'
+export { MobileLauncher } from './MobileLauncher.tsx'
+export type { MobileLauncherProps } from './MobileLauncher.tsx'
 export { describePhoneAction, phoneActionOverlay } from './view-model.ts'
 export type { PhoneOverlay } from './view-model.ts'
 
@@ -41,25 +44,34 @@ export async function apply(ctx: ClientContext): Promise<() => Promise<void>> {
   }
   const disposeLocale = ctx.locale.register(NS, { zh, en })
   const t = ctx.locale.bind(NS)
-  const disposeSlot = ctx.slots.inject('conversation.view', () => ctx.slots.register({
+  const bindActions = (sessionId: SessionId): PhoneViewActions => ({
+    getView: () => phoneAgent.getView(sessionId),
+    listDevices: () => phoneAgent.listDevices(),
+    connect: address => phoneAgent.connect(address),
+    screenshot: (deviceId?: PhoneDeviceId) => phoneAgent.getScreenshot(sessionId, deviceId),
+    start: (deviceId, task) => phoneAgent.start(sessionId, { deviceId, task }),
+    pause: () => phoneAgent.pause(sessionId),
+    resume: () => phoneAgent.resume(sessionId),
+    stop: () => phoneAgent.stop(sessionId),
+  })
+  const disposeView = ctx.slots.inject('conversation.view', () => ctx.slots.register({
     name: 'conversation.view',
     id: 'phone-agent',
     order: 20,
     locale: NS,
     label: () => t('view.phone'),
-    inject: (sessionId: SessionId): PhoneViewActions => ({
-      getView: () => phoneAgent.getView(sessionId),
-      listDevices: () => phoneAgent.listDevices(),
-      connect: address => phoneAgent.connect(address),
-      screenshot: (deviceId?: PhoneDeviceId) => phoneAgent.getScreenshot(sessionId, deviceId),
-      start: (deviceId, task) => phoneAgent.start(sessionId, { deviceId, task }),
-      pause: () => phoneAgent.pause(sessionId),
-      resume: () => phoneAgent.resume(sessionId),
-      stop: () => phoneAgent.stop(sessionId),
-    }),
+    inject: bindActions,
   }, PhoneAgentView))
+  const disposeLauncher = ctx.slots.inject('conversation.input.left', () => ctx.slots.register({
+    name: 'conversation.input.left',
+    id: 'phone-agent-launcher',
+    order: 20,
+    locale: NS,
+    inject: bindActions,
+  }, MobileLauncher))
   return async () => {
-    disposeSlot()
+    disposeLauncher()
+    disposeView()
     disposeLocale()
     await disposeRemote()
   }

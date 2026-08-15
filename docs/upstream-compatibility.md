@@ -34,4 +34,4 @@ pnpm run verify:package
 pnpm pack
 ```
 
-The final acceptance also installs the generated tarball into an isolated published Harness `0.1.0-rc.6` Web profile, inspects `--dump-config`, loads the host and browser plugin graphs without the source monorepo's Phone packages, opens the Mobile conversation view, and checks the browser error log. Upstream Harness deliberately hides conversation-view tabs while a session is still on the empty new-conversation hero; the Mobile tab appears after the session becomes nonblank.
+The final acceptance also installs the generated tarball into an isolated published Harness `0.1.0-rc.6` Web profile, inspects `--dump-config`, loads the host and browser plugin graphs without the source monorepo's Phone packages, opens **mobile_gui_agent**, and checks the browser error log. Upstream Harness deliberately hides conversation-view tabs while a session is still on the empty new-conversation hero, so the plugin also registers a blank-session toolbar launcher. The documented recommended flow sends one short ordinary message first, then uses the regular **mobile_gui_agent** tab and enters the real phone command only in its **Task** field.

@@ -15,7 +15,10 @@ const SCREEN_REFRESH_MS = 1_200
 const RUN_REFRESH_MS = 800
 
 /** Full props of the Mobile conversation view. */
-export type PhoneAgentViewProps = ConvViewProps & InjectFace<PhoneViewActions> & PropsLocale<'phone-agent'>
+export type PhoneAgentPanelProps = InjectFace<PhoneViewActions> & PropsLocale<'phone-agent'>
+
+/** Full props supplied by the registered Mobile conversation-view slot. */
+export type PhoneAgentViewProps = ConvViewProps & PhoneAgentPanelProps
 
 function deviceLabel(device: PhoneDeviceInfo): string {
   return device.model === undefined ? device.id : `${device.model} · ${device.id}`
@@ -28,7 +31,7 @@ function deviceLabel(device: PhoneDeviceInfo): string {
  */
 export function PhoneAgentView({
   getView, listDevices, connect, screenshot, start, pause, resume, stop, t,
-}: PhoneAgentViewProps) {
+}: PhoneAgentPanelProps) {
   const [run, setRun] = useState<PhoneRunView | undefined>()
   const [devices, setDevices] = useState<readonly PhoneDeviceInfo[]>([])
   const [selectedId, setSelectedId] = useState<PhoneDeviceId | undefined>(run?.deviceId)

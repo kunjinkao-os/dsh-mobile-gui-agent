@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { PhoneDeviceId, PhoneRunView } from '../../src/core/client.ts'
 import { PhoneAgentView, type PhoneAgentViewProps } from '../../src/client/PhoneAgentView.tsx'
+import { MobileLauncher, type MobileLauncherProps } from '../../src/client/MobileLauncher.tsx'
 
 afterEach(cleanup)
 
@@ -52,5 +53,22 @@ describe('Phone Agent view', () => {
     fireEvent.change(screen.getByLabelText('task.label'), { target: { value: '打开设置' } })
     fireEvent.click(screen.getByRole('button', { name: 'action.start' }))
     await waitFor(() => { expect(fixture.start).toHaveBeenCalledWith(DEVICE_ID, '打开设置') })
+  })
+
+  it('opens Mobile and starts a task without a prior chat message', async () => {
+    const fixture = props()
+    render(<MobileLauncher {...fixture.value as unknown as MobileLauncherProps} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'launcher.open' }))
+    await waitFor(() => { expect(screen.getByRole('dialog', { name: 'view.phone' })).toBeTruthy() })
+    await waitFor(() => { expect(screen.getByRole('option', { name: /Pixel/ })).toBeTruthy() })
+    fireEvent.change(screen.getByLabelText('task.label'), {
+      target: { value: '打开淘宝并搜索小米手机' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'action.start' }))
+
+    await waitFor(() => {
+      expect(fixture.start).toHaveBeenCalledWith(DEVICE_ID, '打开淘宝并搜索小米手机')
+    })
   })
 })

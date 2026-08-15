@@ -1,0 +1,24 @@
+.dialog {
+  width: min(1200px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding-bottom: 0;
+}
+
+.panel {
+  width: 100%;
+  height: min(760px, calc(100vh - 140px));
+  min-height: 420px;
+  overflow: hidden;
+}
+
+@media (max-width: 820px) {
+  .dialog {
+    width: calc(100vw - 16px);
+    max-height: calc(100vh - 16px);
+  }
+
+  .panel {
+    height: calc(100vh - 124px);
+    min-height: 0;
+  }
+}
