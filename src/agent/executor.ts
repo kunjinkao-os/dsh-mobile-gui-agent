@@ -63,7 +63,7 @@ export class PhoneActionExecutor {
     signal: AbortSignal,
     onApprovalRequired?: (request: PhoneApprovalRequest) => void,
   ): Promise<ExecutedPhoneAction> {
-    const operationSignal = AbortSignal.any([signal, AbortSignal.timeout(this.config.actionTimeoutMs)])
+    let operationSignal = signal
     const target = action.type === 'tap_element'
       ? before.observation.elements.find(element => element.id === action.elementId)
       : undefined
@@ -71,19 +71,20 @@ export class PhoneActionExecutor {
       return this.rejected(before, 'PHONE_ELEMENT_NOT_FOUND', `element ${action.elementId} is absent from the fresh observation`)
     }
     try {
-      if (this.config.approvalEnabled) {
-        const request = classifyPhoneAction(action, before.observation)
-        if (request !== undefined) {
-          onApprovalRequired?.(request)
-          await requirePhoneApproval(this.ctx, agent, request, operationSignal)
-        }
+      const request = classifyPhoneAction(action, before.observation)
+      const approvalRequired = request !== undefined
+        && (this.config.approvalEnabled || action.type === 'setup_unicode_input')
+      if (approvalRequired) {
+        onApprovalRequired?.(request)
+        await requirePhoneApproval(this.ctx, agent, request, signal)
       }
+      operationSignal = AbortSignal.any([signal, AbortSignal.timeout(this.config.actionTimeoutMs)])
       await executeDeviceAction(device, action, target, operationSignal)
     } catch (error: unknown) {
       const after = await recoverState(device, before, operationSignal)
       const structured = actionError(error, operationSignal)
       return {
-        executed: !(structured.code === 'PHONE_APPROVAL_DENIED' || structured.code === 'PHONE_ELEMENT_NOT_FOUND'),
+        executed: !isPreflightRejection(structured.code),
         after,
         verification: { success: false, changed: stateChanged(before, after), evidence: [structured.message] },
         error: structured,
@@ -157,12 +158,27 @@ async function executeDeviceAction(
     case 'long_press': await device.longPress(action.x, action.y, action.durationMs ?? 800, signal); return
     case 'swipe': await device.swipe(action.x1, action.y1, action.x2, action.y2, action.durationMs ?? 300, signal); return
     case 'input_text': await device.inputText(action.text, signal); return
+    case 'replace_text': await device.replaceText(action.text, signal); return
+    case 'setup_unicode_input': {
+      if (device.setupUnicodeInput === undefined) {
+        throw new PhoneError('PHONE_UNICODE_INPUT_UNSUPPORTED', 'the active Phone provider does not support approved Unicode helper setup')
+      }
+      await device.setupUnicodeInput(signal)
+      return
+    }
     case 'press_key': await device.pressKey(action.key, signal); return
     case 'back': await device.back(signal); return
     case 'home': await device.home(signal); return
     case 'open_app': await device.openApp(action.packageName, signal); return
     case 'wait': await device.wait(action.ms, signal); return
   }
+}
+
+/** Errors known to occur before a device side effect is attempted. */
+function isPreflightRejection(code: PhoneActionError['code']): boolean {
+  return code === 'PHONE_APPROVAL_DENIED'
+    || code === 'PHONE_ELEMENT_NOT_FOUND'
+    || code === 'PHONE_UNICODE_INPUT_UNSUPPORTED'
 }
 
 /** Capture recovery state without replacing the original actionable error. */

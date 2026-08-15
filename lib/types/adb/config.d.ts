@@ -4,6 +4,8 @@ import type { Config } from './index.ts';
 export interface ResolvedConfig {
     /** Resolved executable setting. */
     readonly adbPath: string;
+    /** User-reviewed helper APK eligible for an approved install. */
+    readonly unicodeImeApkPath?: string;
     /** Resolved command timeout. */
     readonly commandTimeoutMs: number;
     /** Resolved process grace. */

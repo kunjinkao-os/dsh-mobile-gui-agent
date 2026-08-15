@@ -43,3 +43,32 @@ export class PhoneError extends Error {
     this.cause = cause
   }
 }
+
+/**
+ * Convert any AbortSignal reason into a structured Phone error without object stringification.
+ * @param signal - Aborted cooperative signal.
+ * @param fallback - Contextual message used when the reason is not an Error or string.
+ * @returns A stable Phone cancellation error preserving the original cause.
+ */
+export function phoneAbortError(signal: AbortSignal, fallback: string): PhoneError {
+  const reason: unknown = signal.reason
+  if (reason instanceof PhoneError) return reason
+  const message = reason instanceof Error && reason.message.trim().length > 0
+    ? reason.message
+    : typeof reason === 'string' && reason.trim().length > 0
+      ? reason
+      : `${fallback}${abortKindSuffix(reason)}`
+  return new PhoneError('PHONE_ACTION_TIMEOUT', message, reason)
+}
+
+/** Throw a structured cancellation only when the optional signal is aborted. */
+export function throwIfPhoneAborted(signal: AbortSignal | undefined, fallback: string): void {
+  if (signal?.aborted === true) throw phoneAbortError(signal, fallback)
+}
+
+/** Retain a safe short cancellation category such as `{ kind: "user" }`. */
+function abortKindSuffix(reason: unknown): string {
+  if (typeof reason !== 'object' || reason === null || !('kind' in reason)) return ''
+  const kind = (reason as { readonly kind?: unknown }).kind
+  return typeof kind === 'string' && /^[a-z][a-z0-9_-]{0,31}$/iu.test(kind) ? ` (${kind})` : ''
+}

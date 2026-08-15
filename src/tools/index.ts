@@ -66,12 +66,46 @@ export function apply(ctx: Context): void {
   }))
   ctx.tools.register(defineTool({
     name: 'phone_act',
-    description: 'Execute exactly one Android action, wait for stabilization, verify it, and return the next observation.',
+    description: 'Execute exactly one Android action, wait for stabilization, verify it, and return the next observation. Pass one direct action object, for example {"action":{"type":"tap","x":100,"y":200}}; do not nest another action key.',
     parameters: PHONE_ACTION_PARAMETERS,
     output: toolOutput,
     async execute(args, execution) {
       const result = await ctx.phoneRuns.act(requireAgent(execution), parsePhoneAction(args.action), execution)
       return outputValue(result.text, result, result.observation.screenshot)
+    },
+  }))
+}
+
+/** Terminal run state exposed by the safe inactive Phone tool facade. */
+export interface InactivePhoneToolState {
+  readonly status: string
+  readonly message?: string
+}
+
+/**
+ * Register no-op Phone tools after the real run scope has ended.
+ *
+ * Keeping the public names resolvable prevents a model from hitting Harness's
+ * UNKNOWN_TOOL path when conversation history contains earlier Phone calls.
+ * These implementations never resolve a device or execute an Android action.
+ */
+export function applyInactive(ctx: Context, state: InactivePhoneToolState): void {
+  ctx.tools.register(defineTool({
+    name: 'phone_observe',
+    description: 'Inactive Phone safety guard. The previous Phone task has ended; this only reports PHONE_RUN_NOT_ACTIVE and never reads a device.',
+    parameters: {},
+    output: toolOutput,
+    async execute() {
+      return inactiveOutput(state)
+    },
+  }))
+  ctx.tools.register(defineTool({
+    name: 'phone_act',
+    description: 'Inactive Phone safety guard. The previous Phone task has ended; this only reports PHONE_RUN_NOT_ACTIVE and never performs an action.',
+    parameters: PHONE_ACTION_PARAMETERS,
+    output: toolOutput,
+    async execute() {
+      return inactiveOutput(state)
     },
   }))
 }
@@ -95,4 +129,22 @@ function outputValue(
     payload,
     ...(screenshot === undefined ? {} : { screenshot }),
   }
+}
+
+/** Build a deterministic, device-free result for a stale Phone tool call. */
+function inactiveOutput(state: InactivePhoneToolState): InferValue<typeof TOOL_OUTPUT_SCHEMA> {
+  const recovery = 'Start a new Phone task from the Mobile view.'
+  const text = `PHONE_RUN_NOT_ACTIVE: The previous Phone task is ${state.status} and has ended. Ordinary chat text cannot approve or resume it. ${recovery}`
+  return outputValue(text, {
+    active: false,
+    error: {
+      code: 'PHONE_RUN_NOT_ACTIVE',
+      message: text,
+    },
+    run: {
+      status: state.status,
+      ...(state.message === undefined ? {} : { message: state.message }),
+    },
+    recovery,
+  }, undefined)
 }

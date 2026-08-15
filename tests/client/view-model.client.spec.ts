@@ -28,6 +28,7 @@ describe('Phone Agent view model', () => {
     expect(describePhoneAction({ type: 'tap_element', observationId: 'o1' as never, elementId: 7 })).toBe('tap element #7')
     expect(describePhoneAction({ type: 'swipe', x1: 1, y1: 2, x2: 3, y2: 4 })).toContain('→')
     expect(describePhoneAction({ type: 'input_text', text: 'hello' })).toBe('input "hello"')
+    expect(describePhoneAction({ type: 'replace_text', text: 'hello' })).toBe('replace text with "hello"')
     expect(describePhoneAction({ type: 'finish', success: false, message: 'missing' })).toBe('fail: missing')
   })
 

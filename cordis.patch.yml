@@ -5,6 +5,7 @@
       config:
         adb:
           adbPath: adb
+          # unicodeImeApkPath: /absolute/path/to/reviewed/ADBKeyboard.apk
           commandTimeoutMs: 10000
           processGraceMs: 1000
           screenshotMaxBytes: 16777216

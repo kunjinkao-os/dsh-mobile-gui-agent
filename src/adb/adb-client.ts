@@ -2,7 +2,7 @@
 
 import type { Readable } from 'node:stream'
 import type { SubprocessRuntime } from '@deepseek-ai/dsh-subprocess'
-import { PhoneError } from '../core/index.ts'
+import { PhoneError, phoneAbortError } from '../core/index.ts'
 import type { ResolvedConfig } from './config.ts'
 
 /** Successful bounded ADB text execution. */
@@ -60,7 +60,7 @@ export class AdbClient {
       throw new PhoneError('PHONE_ADB_FAILED', 'subprocess provider did not retain requested ADB streams')
     }
     if (operationSignal.aborted) {
-      throw new PhoneError('PHONE_ACTION_TIMEOUT', `adb command timed out or was cancelled: ${argv.join(' ')}`, operationSignal.reason)
+      throw phoneAbortError(operationSignal, `adb command timed out or was cancelled: ${argv.join(' ')}`)
     }
     if (stdoutRead.lossy) throw new PhoneError('PHONE_ADB_FAILED', `adb stdout exceeded ${stdoutMaxBytes} bytes`)
     const stderr = stderrRead.text.trim()
@@ -105,7 +105,7 @@ export class AdbClient {
     }
     const stderrRead = handle.collected.stderr?.readFrom(0)
     if (operationSignal.aborted) {
-      throw new PhoneError('PHONE_ACTION_TIMEOUT', `adb command timed out or was cancelled: ${argv.join(' ')}`, operationSignal.reason)
+      throw phoneAbortError(operationSignal, `adb command timed out or was cancelled: ${argv.join(' ')}`)
     }
     if (outcome.exitCode !== 0) {
       throw new PhoneError('PHONE_ADB_FAILED', stderrRead?.text.trim() || `adb exited with code ${String(outcome.exitCode)}`)

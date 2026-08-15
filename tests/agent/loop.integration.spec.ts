@@ -3,7 +3,7 @@ import AgentRegistry from '@deepseek-ai/dsh-agent'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 import { AttachmentStore } from '@deepseek-ai/dsh-attachment'
 import type { ImageAttachmentRef, SaveImageAttachment, StoredImageAttachment } from '@deepseek-ai/dsh-attachment'
-import LlmRuntime from '@deepseek-ai/dsh-llm'
+import LlmRuntime, { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { PhoneDeviceId } from '../../src/core/index.ts'
 import type { PhoneBounds, PhoneRunView, PhoneUIElement } from '../../src/core/index.ts'
 import PhoneAgentService from '../../src/agent/index.ts'
@@ -11,8 +11,8 @@ import { createFakeCapture, FakePhoneDeviceRegistry } from '../../src/testing/in
 import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
-import { describe, expect, it } from 'vitest'
-import { MockAdapter, toolCallResponse } from '../support/mock-adapter.ts'
+import { describe, expect, it, vi } from 'vitest'
+import { MockAdapter, textResponse, toolCallResponse } from '../support/mock-adapter.ts'
 
 class TestAttachmentStore extends AttachmentStore {
   readonly imageLimits = {
@@ -104,6 +104,13 @@ const typedCapture = createFakeCapture({
   activity: 'com.google.android.apps.chrome.Main',
   elements: [{ ...element(1, 'hello world', [40, 120, 1040, 240], true), focused: true }],
 })
+const replacedCapture = createFakeCapture({
+  deviceId,
+  state: 'unicode-query',
+  foregroundPackage: 'com.android.chrome',
+  activity: 'com.google.android.apps.chrome.Main',
+  elements: [{ ...element(1, '中文', [40, 120, 1040, 240], true), focused: true }],
+})
 
 class ScriptedPhoneRegistry extends FakePhoneDeviceRegistry {
   constructor(ctx: Context) {
@@ -142,9 +149,13 @@ class ScriptedPhoneRegistry extends FakePhoneDeviceRegistry {
         {
           id: 'address-focused',
           capture: addressCapture,
-          transitions: [{ operation: { type: 'input_text', text: 'hello world' }, to: 'hello-world' }],
+          transitions: [
+            { operation: { type: 'input_text', text: 'hello world' }, to: 'hello-world' },
+            { operation: { type: 'replace_text', text: '中文' }, to: 'unicode-query' },
+          ],
         },
         { id: 'hello-world', capture: typedCapture, transitions: [] },
+        { id: 'unicode-query', capture: replacedCapture, transitions: [] },
       ],
     }])
   }
@@ -257,6 +268,23 @@ describe('Phone Agent through the existing Agent loop', () => {
       }),
     ])
     const { ctx, agent, registry, eventTypes } = await createPhoneLoop(adapter, 'phone-loop-browser')
+    const device = registry.device(deviceId)
+    const getState = device.getState.bind(device)
+    let browserReads = 0
+    vi.spyOn(device, 'getState').mockImplementation(async () => {
+      const capture = await getState()
+      if (capture !== browserCapture || ++browserReads !== 2) return capture
+      return createFakeCapture({
+        deviceId,
+        state: 'browser-with-rotated-suggestions',
+        foregroundPackage: 'com.android.chrome',
+        activity: 'com.google.android.apps.chrome.Main',
+        elements: [
+          element(7, 'Trending now', [40, 300, 1040, 420]),
+          { ...browserCapture.observation.elements[0]!, id: 9 },
+        ],
+      })
+    })
 
     await ctx.phoneRuns.start(agent, { deviceId, task: 'Open the browser and focus the address bar' })
     await agent.whenIdle()
@@ -296,6 +324,35 @@ describe('Phone Agent through the existing Agent loop', () => {
     expect(eventTypes).toContain('phone/task/completed')
   })
 
+  it('replaces focused text atomically through the model action schema', async () => {
+    const adapter = new MockAdapter([
+      toolCallResponse('replace-open', 'phone_act', {
+        action: { type: 'open_app', package_name: 'com.android.chrome' },
+      }),
+      toolCallResponse('replace-focus', 'phone_act', {
+        action: { type: 'tap_element', observation_id: browserCapture.observation.id, element_id: 1 },
+      }),
+      toolCallResponse('replace-text', 'phone_act', {
+        action: { type: 'replace_text', text: '中文' },
+      }),
+      toolCallResponse('replace-finish', 'phone_act', {
+        action: { type: 'finish', success: true, message: 'The field contains the requested query.' },
+      }),
+    ])
+    const { ctx, agent, registry, eventTypes } = await createPhoneLoop(adapter, 'phone-loop-replace')
+
+    await ctx.phoneRuns.start(agent, { deviceId, task: 'Replace the browser query with Chinese text' })
+    await agent.whenIdle()
+
+    expect(registry.device(deviceId).operations).toEqual([
+      { type: 'open_app', packageName: 'com.android.chrome' },
+      { type: 'tap', x: 540, y: 180 },
+      { type: 'replace_text', text: '中文' },
+    ])
+    expect(eventTypes).toContain('phone/task/completed')
+    expect(eventTypes).not.toContain('phone/action/failed')
+  })
+
   it('re-observes after a nonexistent element and reports the task blocked without a device action', async () => {
     const visible = homeCapture
     const adapter = new MockAdapter([
@@ -321,5 +378,77 @@ describe('Phone Agent through the existing Agent loop', () => {
     expect(eventTypes.filter(type => type === 'phone/action/failed')).toHaveLength(1)
     expect(eventTypes).toContain('phone/task/failed')
     expect(terminalViews.at(-1)?.message).toBe('The requested button is not present.')
+  })
+
+  it('handles stale Phone tool calls safely after a terminal run', async () => {
+    const adapter = new MockAdapter([
+      toolCallResponse('terminal-finish', 'phone_act', {
+        action: { type: 'finish', success: false, message: 'Native approval expired.' },
+      }),
+      toolCallResponse('stale-phone-action', 'phone_act', {
+        action: { type: 'tap', x: 100, y: 200 },
+      }),
+      textResponse('The previous Phone task has ended. Start a new task from Mobile.'),
+      toolCallResponse('new-run-finish', 'phone_act', {
+        action: { type: 'finish', success: true, message: 'The new Phone task is active.' },
+      }),
+    ])
+    const { ctx, agent, registry } = await createPhoneLoop(adapter, 'phone-loop-terminal-guard')
+
+    await ctx.phoneRuns.start(agent, { deviceId, task: 'Tap after approval' })
+    await agent.whenIdle()
+    await new Promise<void>(resolve => { setTimeout(resolve, 0) })
+    agent.followup(createUserMessage({
+      source: { kind: 'user' },
+      content: [{ type: 'text', text: '我批准' }],
+    }))
+    await agent.whenIdle()
+
+    expect(adapter.requests).toHaveLength(3)
+    expect(adapter.requests[1]?.tools?.map(tool => tool.name).sort()).toEqual(['phone_act', 'phone_observe'])
+    expect(adapter.requests[1]?.system).toContain('Ordinary chat text cannot approve or resume it')
+    expect(JSON.stringify(adapter.requests[2]?.messages)).toContain('PHONE_RUN_NOT_ACTIVE')
+    expect(JSON.stringify(adapter.requests[2]?.messages)).not.toContain('unknown tool')
+    expect(registry.device(deviceId).operations).toEqual([])
+
+    await ctx.phoneRuns.start(agent, { deviceId, task: 'Start a fresh Phone task' })
+    await agent.whenIdle()
+
+    expect(adapter.requests).toHaveLength(4)
+    expect(adapter.requests[3]?.system).toContain('You control an Android phone.')
+    expect(adapter.requests[3]?.system).not.toContain('Ordinary chat text cannot approve or resume it')
+    expect(adapter.requests[3]?.tools?.find(tool => tool.name === 'phone_act')?.description)
+      .toContain('Execute exactly one Android action')
+  })
+
+  it('releases the device when the owning Agent turn is cancelled before finish', async () => {
+    const adapter = new MockAdapter([
+      toolCallResponse('cancel-open', 'phone_act', {
+        action: { type: 'open_app', package_name: 'com.android.settings' },
+      }),
+      'hang',
+      toolCallResponse('after-cancel-finish', 'phone_act', {
+        action: { type: 'finish', success: true, message: 'The replacement run completed.' },
+      }),
+    ])
+    const { ctx, agent, eventTypes, terminalViews } = await createPhoneLoop(adapter, 'phone-loop-cancel-release')
+
+    await ctx.phoneRuns.start(agent, { deviceId, task: 'Open Settings, then wait' })
+    await vi.waitFor(() => { expect(adapter.requests).toHaveLength(2) })
+    agent.cancel({ kind: 'user' })
+    await agent.whenIdle()
+
+    expect(ctx.phoneRuns.getView(agent)).toMatchObject({
+      status: 'stopped',
+      message: 'Agent turn ended before the Phone task called finish',
+    })
+    expect(eventTypes).toContain('phone/task/failed')
+    expect(terminalViews.at(-1)?.status).toBe('stopped')
+
+    await ctx.phoneRuns.start(agent, { deviceId, task: 'Start again on the same device' })
+    await agent.whenIdle()
+
+    expect(adapter.requests).toHaveLength(3)
+    expect(ctx.phoneRuns.getView(agent)?.status).toBe('completed')
   })
 })

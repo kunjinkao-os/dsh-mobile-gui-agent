@@ -37,7 +37,8 @@ import * as ToolPhone from '../tools/index.ts'
 import type {} from '@deepseek-ai/dsh-user-approval'
 import { resolveConfig, type ResolvedConfig } from './config.ts'
 import { PhoneActionExecutor } from './executor.ts'
-import { PHONE_AGENT_PROMPT } from './prompt.ts'
+import { revalidateTapElementAction } from './elements.ts'
+import { PHONE_AGENT_PROMPT, PHONE_TERMINAL_PROMPT } from './prompt.ts'
 import { serializePhoneActionResult, serializePhoneObservation } from './serializer.ts'
 import { PhoneStuckDetector } from './stuck-detector.ts'
 import { verifyPhoneAction } from './verifier.ts'
@@ -49,7 +50,9 @@ export { resolveConfig } from './config.ts'
 export type { ResolvedConfig } from './config.ts'
 export { PhoneActionExecutor } from './executor.ts'
 export type { ExecutedPhoneAction } from './executor.ts'
-export { PHONE_AGENT_PROMPT } from './prompt.ts'
+export { findStablePhoneElement, revalidateTapElementAction } from './elements.ts'
+export type { RejectedTapElementAction, RevalidatedTapElementAction } from './elements.ts'
+export { PHONE_AGENT_PROMPT, PHONE_TERMINAL_PROMPT } from './prompt.ts'
 export { serializePhoneActionResult, serializePhoneObservation } from './serializer.ts'
 export { PhoneStuckDetector } from './stuck-detector.ts'
 export type { StuckRecord } from './stuck-detector.ts'
@@ -131,6 +134,11 @@ interface PhoneRunScopeOptions {
   readonly run: PhoneRun
 }
 
+/** Runtime-only snapshot passed to the post-run safety scope. */
+interface PhoneTerminalScopeOptions {
+  readonly run: PhoneRunView
+}
+
 function isPausing(run: PhoneRun): boolean {
   return run.status === 'pausing'
 }
@@ -146,8 +154,10 @@ export class PhoneAgentService extends PhoneRunService {
   private readonly executor: PhoneActionExecutor
   private readonly runs = new Map<Agent, PhoneRun>()
   private readonly lastViews = new Map<Agent, PhoneRunView>()
+  private readonly terminalFibers = new Map<Agent, Fiber>()
   private readonly devices = new Map<PhoneDeviceId, PhoneRun>()
   private readonly knownDevices = new Map<PhoneDeviceId, PhoneDeviceInfo>()
+  private disposing = false
 
   /**
    * Register the concrete `ctx.phoneRuns` provider.
@@ -158,17 +168,30 @@ export class PhoneAgentService extends PhoneRunService {
     super(ctx)
     this.config = resolveConfig(config)
     this.executor = new PhoneActionExecutor(ctx, this.config)
+    ctx.on('agent/status', ({ agent, status }) => {
+      if (status !== 'idle') return
+      const run = this.runs.get(agent)
+      if (run?.status === 'running') this.stopAbandonedRun(run)
+    })
     ctx.on('agent/disposed', ({ agent }) => {
       this.lastViews.delete(agent)
+      const terminalFiber = this.terminalFibers.get(agent)
+      this.terminalFibers.delete(agent)
+      if (terminalFiber !== undefined) void terminalFiber.dispose().catch((error: unknown) => {
+        ctx.logger.warn('phone-agent: terminal guard disposal failed: %o', error)
+      })
       const run = this.runs.get(agent)
       if (run !== undefined) void this.stopInternal(run, 'disposed', 'Agent disposed').catch((error: unknown) => {
         ctx.logger.warn('phone-agent: Agent disposal cleanup failed: %o', error)
       })
     })
     ctx.effect(() => async () => {
-      const outcomes = await Promise.allSettled(
-        [...this.runs.values()].map(run => this.stopInternal(run, 'disposed', 'Phone Agent plugin disposed')),
-      )
+      this.disposing = true
+      const outcomes = await Promise.allSettled([
+        ...[...this.runs.values()].map(run => this.stopInternal(run, 'disposed', 'Phone Agent plugin disposed')),
+        ...[...this.terminalFibers.values()].map(fiber => fiber.dispose()),
+      ])
+      this.terminalFibers.clear()
       const failures = outcomes.flatMap(outcome => outcome.status === 'rejected' ? [outcome.reason as unknown] : [])
       if (failures.length === 1) throw failures[0]
       if (failures.length > 1) throw new AggregateError(failures, 'Phone Agent teardown failed')
@@ -211,6 +234,7 @@ export class PhoneAgentService extends PhoneRunService {
     if (this.devices.has(request.deviceId)) throw new PhoneError('PHONE_DEVICE_BUSY', `device ${request.deviceId} is already reserved`)
     const task = request.task.trim()
     if (task.length === 0) throw new PhoneError('PHONE_ACTION_REJECTED', 'Phone task must be non-empty')
+    await this.clearTerminalScope(agent)
     const device = await this.ctx.phone.open(request.deviceId, signal)
     this.lastViews.delete(agent)
     const startedAt = Date.now()
@@ -249,7 +273,7 @@ export class PhoneAgentService extends PhoneRunService {
       }))
       return view
     } catch (error: unknown) {
-      await this.finalize(run)
+      await this.finalize(run, false)
       throw error
     }
   }
@@ -356,6 +380,22 @@ export class PhoneAgentService extends PhoneRunService {
     return this.stopInternal(this.requireRun(agent), 'user', 'Stopped by user')
   }
 
+  /** Release a run whose owning Agent turn ended without a terminal Phone action. */
+  private stopAbandonedRun(run: PhoneRun): void {
+    if (run.finalized || run.status !== 'running') return
+    const message = 'Agent turn ended before the Phone task called finish'
+    run.abort.abort(new Error(message))
+    run.status = 'stopped'
+    run.message = message
+    run.updatedAt = Date.now()
+    this.appendTerminal(run, false)
+    const view = this.view(run)
+    this.ctx.emit('phone/agent/stopped', { agent: run.agent, run: view })
+    void this.finalize(run).catch((error: unknown) => {
+      this.ctx.logger.warn('phone-agent: abandoned run cleanup failed: %o', error)
+    })
+  }
+
   private async actSerial(
     run: PhoneRun,
     action: PhoneAction,
@@ -375,24 +415,22 @@ export class PhoneAgentService extends PhoneRunService {
     this.ctx.emit('phone/action/started', { agent: run.agent, run: viewBefore, actionId, action })
     if (action.type === 'finish') return this.finish(run, actionId, action, before, execution)
 
+    let executableAction: Exclude<PhoneAction, { readonly type: 'finish' }> = action
     if (action.type === 'tap_element') {
-      const visible = run.lastObservation
-      const stale = visible === undefined
-        || action.observationId !== visible.id
-        || before.observation.uiSignature !== visible.uiSignature
-        || before.observation.screenshotSignature !== visible.screenshotSignature
-      if (stale) {
+      const revalidated = revalidateTapElementAction(action, run.lastObservation, before.observation)
+      if ('error' in revalidated) {
         return this.rejectedAction(
           run,
           actionId,
           action,
           before,
-          { code: 'PHONE_STALE_OBSERVATION', message: 'screen changed after the model-visible observation; observe and choose a fresh element id' },
+          revalidated.error,
         )
       }
+      executableAction = revalidated.action
     }
 
-    const executed = await this.executor.execute(run.agent, run.device, before, action, signal, (request) => {
+    const executed = await this.executor.execute(run.agent, run.device, before, executableAction, signal, (request) => {
       this.ctx.emit('phone/approval/required', {
         agent: run.agent,
         run: this.view(run),
@@ -601,7 +639,7 @@ export class PhoneAgentService extends PhoneRunService {
     this.appendTerminal(run, false)
     const view = this.view(run)
     this.ctx.emit('phone/agent/stopped', { agent: run.agent, run: view })
-    await this.finalize(run)
+    await this.finalize(run, cause !== 'disposed')
     return view
   }
 
@@ -611,13 +649,26 @@ export class PhoneAgentService extends PhoneRunService {
     })
   }
 
-  private async finalize(run: PhoneRun): Promise<void> {
+  private async finalize(run: PhoneRun, installTerminalGuard = true): Promise<void> {
     if (run.finalized) return
     run.finalized = true
-    this.lastViews.set(run.agent, this.view(run))
+    const terminalView = this.view(run)
+    this.lastViews.set(run.agent, terminalView)
     this.runs.delete(run.agent)
     this.devices.delete(run.device.id)
     await run.fiber?.dispose()
+    if (!installTerminalGuard || this.disposing) return
+    await this.clearTerminalScope(run.agent)
+    const terminalFiber = await run.agent.ctx.plugin(PhoneTerminalScopePlugin, { run: terminalView })
+    this.terminalFibers.set(run.agent, terminalFiber)
+  }
+
+  /** Remove the safe post-run facade before mounting another active Phone scope. */
+  private async clearTerminalScope(agent: Agent): Promise<void> {
+    const terminalFiber = this.terminalFibers.get(agent)
+    if (terminalFiber === undefined) return
+    this.terminalFibers.delete(agent)
+    await terminalFiber.dispose()
   }
 
   private publishDeviceSnapshot(devices: readonly PhoneDeviceInfo[]): void {
@@ -691,6 +742,15 @@ async function PhoneRunScopePlugin(ctx: Context, options: PhoneRunScopeOptions):
     return options.run.status === 'running' ? next() : { kind: 'reject' }
   })
   await ctx.plugin(ToolPhone)
+}
+
+/** Agent-scoped terminal facade that resolves stale calls without touching a device. */
+function PhoneTerminalScopePlugin(ctx: Context, options: PhoneTerminalScopeOptions): void {
+  ctx.systemPrompt.section({ name: 'phone-agent:terminal', order: 120, text: PHONE_TERMINAL_PROMPT })
+  ToolPhone.applyInactive(ctx, {
+    status: options.run.status,
+    ...(options.run.message === undefined ? {} : { message: options.run.message }),
+  })
 }
 
 /** Combine optional startup cancellation with run ownership. */

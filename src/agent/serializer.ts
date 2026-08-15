@@ -45,7 +45,9 @@ export function serializePhoneActionResult(result: PhoneActionResult, observatio
   ]
   if (result.error !== undefined) lines.push(`Error ${result.error.code}: ${result.error.message}`)
   if (result.stability !== undefined) {
-    lines.push(`Stable: ${String(result.stability.stable)}; timeout: ${String(result.stability.timedOut)}; samples: ${result.stability.samples}`)
+    lines.push(result.stability.timedOut
+      ? `Settle: deadline reached (non-fatal); samples: ${result.stability.samples}`
+      : `Settle: stable; samples: ${result.stability.samples}`)
   }
   if (result.stuck.stuck) lines.push(`Stuck: ${result.stuck.reason}; try ${result.stuck.recovery}`)
   lines.push('', observationText)

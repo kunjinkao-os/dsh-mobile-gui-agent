@@ -5,13 +5,13 @@ import type { ObjectValueSchemaSpec } from '@deepseek-ai/dsh-tools';
 export declare const PHONE_KEYS: readonly ["enter", "delete", "tab", "escape", "volume_up", "volume_down", "power"];
 /** Exact-one schema for all model-selectable Phone actions. */
 export declare const PHONE_ACTION_SCHEMA: {
-    readonly oneOf: readonly [ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec];
+    readonly oneOf: readonly [ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec];
 };
 /** Complete `phone_act` parameter root. */
 export declare const PHONE_ACTION_PARAMETERS: {
     readonly action: {
+        readonly oneOf: readonly [ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec];
         readonly required: true;
-        readonly oneOf: readonly [ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec, ObjectValueSchemaSpec];
     };
 };
 /**

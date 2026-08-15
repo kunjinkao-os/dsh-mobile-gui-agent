@@ -58,6 +58,8 @@ function normalizeAction(action: PhoneAction): string {
     case 'long_press': return `${action.type}:${action.x}:${action.y}:${action.durationMs ?? ''}`
     case 'swipe': return `${action.type}:${action.x1}:${action.y1}:${action.x2}:${action.y2}:${action.durationMs ?? ''}`
     case 'input_text': return `${action.type}:${action.text}`
+    case 'replace_text': return `${action.type}:${action.text}`
+    case 'setup_unicode_input': return action.type
     case 'press_key': return `${action.type}:${action.key}`
     case 'open_app': return `${action.type}:${action.packageName}`
     case 'wait': return `${action.type}:${action.ms}`

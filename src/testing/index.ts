@@ -25,6 +25,8 @@ export type FakePhoneOperation =
   | { readonly type: 'long_press'; readonly x: number; readonly y: number; readonly durationMs: number }
   | { readonly type: 'swipe'; readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number; readonly durationMs: number }
   | { readonly type: 'input_text'; readonly text: string }
+  | { readonly type: 'replace_text'; readonly text: string }
+  | { readonly type: 'setup_unicode_input' }
   | { readonly type: 'press_key'; readonly key: PhoneKey }
   | { readonly type: 'back' }
   | { readonly type: 'home' }
@@ -121,6 +123,16 @@ export class FakePhoneDevice implements PhoneDevice {
   /** @inheritdoc */
   inputText(text: string): Promise<void> {
     return this.perform({ type: 'input_text', text })
+  }
+
+  /** @inheritdoc */
+  replaceText(text: string): Promise<void> {
+    return this.perform({ type: 'replace_text', text })
+  }
+
+  /** @inheritdoc */
+  setupUnicodeInput(): Promise<void> {
+    return this.perform({ type: 'setup_unicode_input' })
   }
 
   /** @inheritdoc */

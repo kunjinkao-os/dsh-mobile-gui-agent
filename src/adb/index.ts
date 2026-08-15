@@ -26,6 +26,8 @@ export const inject = ['subprocess']
 export interface Config {
   /** ADB executable path or PATH name. */
   adbPath?: string
+  /** Absolute path to a user-reviewed ADB Keyboard APK eligible for approved installation. */
+  unicodeImeApkPath?: string
   /** Per-command timeout in milliseconds. */
   commandTimeoutMs?: number
   /** Process termination grace in milliseconds. */
@@ -60,6 +62,7 @@ export type AdbPhoneConfig = Config
 /** Loader-visible ADB provider configuration schema. */
 export const Config: z<Config> = z.object({
   adbPath: z.string().default('adb'),
+  unicodeImeApkPath: z.string(),
   commandTimeoutMs: z.number().default(10_000),
   processGraceMs: z.number().default(1_000),
   screenshotMaxBytes: z.number().default(16 * 1024 * 1024),

@@ -23,6 +23,11 @@ export type FakePhoneOperation = {
     readonly type: 'input_text';
     readonly text: string;
 } | {
+    readonly type: 'replace_text';
+    readonly text: string;
+} | {
+    readonly type: 'setup_unicode_input';
+} | {
     readonly type: 'press_key';
     readonly key: PhoneKey;
 } | {
@@ -91,6 +96,10 @@ export declare class FakePhoneDevice implements PhoneDevice {
     swipe(x1: number, y1: number, x2: number, y2: number, durationMs: number): Promise<void>;
     /** @inheritdoc */
     inputText(text: string): Promise<void>;
+    /** @inheritdoc */
+    replaceText(text: string): Promise<void>;
+    /** @inheritdoc */
+    setupUnicodeInput(): Promise<void>;
     /** @inheritdoc */
     pressKey(key: PhoneKey): Promise<void>;
     /** @inheritdoc */

@@ -1,0 +1,4 @@
+INPUT METHOD MANAGER (dumpsys input_method)
+  mCurMethodId=com.sohu.inputmethod.sogou.xiaomi/.SogouIME
+  mImeWindowVis=0x3
+  mShowRequested=true

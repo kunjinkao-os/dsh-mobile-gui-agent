@@ -5,6 +5,7 @@ import { setTimeout as waitTimer } from 'node:timers/promises'
 import {
   PhoneError,
   PhoneObservationId,
+  throwIfPhoneAborted,
 } from '../core/index.ts'
 import type {
   PhoneCapture,
@@ -21,8 +22,15 @@ import type {
 import type { ResolvedConfig } from './config.ts'
 import type { AdbClient } from './adb-client.ts'
 import { extractHierarchyXml, parseUiHierarchy } from './hierarchy.ts'
-import { parseForegroundState, parseKeyboardVisible, parseLocked } from './foreground.ts'
+import { inferForegroundPackage, parseForegroundState, parseKeyboardVisible, parseLocked } from './foreground.ts'
 import { decodeScreenshot, screenshotDifference } from './screenshot.ts'
+import {
+  ADB_KEYBOARD,
+  adbKeyboardAvailability,
+  isAdbKeyboardComponent,
+  selectedInputMethod,
+} from './unicode-ime.ts'
+import type { AdbKeyboardAvailability } from './unicode-ime.ts'
 
 const KEY_CODES: Readonly<Record<PhoneKey, string>> = {
   enter: 'KEYCODE_ENTER',
@@ -63,13 +71,15 @@ export class AdbPhoneDevice implements PhoneDevice {
   /** @inheritdoc */
   async getState(signal?: AbortSignal): Promise<PhoneCapture> {
     const screenshot = await this.screenshot(signal)
-    const [hierarchy, windowState, inputMethod, policy] = await Promise.all([
+    const [hierarchy, windowState, activityState, inputMethod, policy] = await Promise.all([
       this.captureHierarchy(screenshot.width, screenshot.height, signal),
       this.diagnostic(['dumpsys', 'window', 'windows'], signal),
+      this.diagnostic(['dumpsys', 'activity', 'activities'], signal),
       this.diagnostic(['dumpsys', 'input_method'], signal),
       this.diagnostic(['dumpsys', 'window', 'policy'], signal),
     ])
-    const foreground = parseForegroundState(windowState)
+    const foreground = parseForegroundState(`${windowState}\n${activityState}`)
+    const foregroundPackage = foreground.packageName ?? inferForegroundPackage(hierarchy.elements)
     const observation: PhoneObservation = {
       id: PhoneObservationId(randomUUID()),
       deviceId: this.id,
@@ -81,9 +91,9 @@ export class AdbPhoneDevice implements PhoneDevice {
         : screenshot.width > screenshot.height ? 'landscape' : 'portrait',
       screenshotDigest: screenshot.digest,
       screenshotSignature: screenshot.comparisonSignature,
-      ...(foreground.packageName === undefined ? {} : { foregroundPackage: foreground.packageName }),
+      ...(foregroundPackage === undefined ? {} : { foregroundPackage }),
       ...(foreground.activity === undefined ? {} : { activity: foreground.activity }),
-      ...optionalBoolean('keyboardVisible', parseKeyboardVisible(inputMethod)),
+      ...optionalBoolean('keyboardVisible', parseKeyboardVisible(`${inputMethod}\n${windowState}`)),
       ...optionalBoolean('locked', parseLocked(policy)),
       elements: hierarchy.elements,
       uiSignature: hierarchy.signature,
@@ -113,12 +123,59 @@ export class AdbPhoneDevice implements PhoneDevice {
   /** @inheritdoc */
   async inputText(text: string, signal?: AbortSignal): Promise<void> {
     if (/[^\u0020-\u007e]/u.test(text)) {
-      throw new PhoneError(
-        'PHONE_UNICODE_INPUT_UNSUPPORTED',
-        'ADB input text cannot reliably enter this Unicode string without an installed input method',
-      )
+      await this.withAdbKeyboard(signal, async () => {
+        await this.broadcastAdbKeyboard(ADB_KEYBOARD.inputAction, text, signal)
+      })
+      return
     }
     await this.runShell(['input', 'text', escapeInputText(text)], signal)
+  }
+
+  /** @inheritdoc */
+  async replaceText(text: string, signal?: AbortSignal): Promise<void> {
+    if (/[^\u0020-\u007e]/u.test(text)) {
+      await this.withAdbKeyboard(signal, async () => {
+        await this.broadcastAdbKeyboard(ADB_KEYBOARD.clearAction, undefined, signal)
+        await this.broadcastAdbKeyboard(ADB_KEYBOARD.inputAction, text, signal)
+      })
+      return
+    }
+    await this.runShell(['input', 'keycombination', 'KEYCODE_CTRL_LEFT', 'KEYCODE_A'], signal)
+    await this.runShell(['input', 'keyevent', 'KEYCODE_DEL'], signal)
+    if (text.length > 0) await this.runShell(['input', 'text', escapeInputText(text)], signal)
+  }
+
+  /** @inheritdoc */
+  async setupUnicodeInput(signal?: AbortSignal): Promise<void> {
+    let state = await this.adbKeyboardState(signal)
+    if (state.availability !== 'ready' && selectedInputMethod(state.selected) === undefined) {
+      throw new PhoneError(
+        'PHONE_UNICODE_INPUT_UNSUPPORTED',
+        'Unicode input helper cannot be set up safely because the current input method could not be identified for restoration',
+      )
+    }
+    if (state.availability === 'not-installed') {
+      const apkPath = this.config.unicodeImeApkPath
+      if (apkPath === undefined) {
+        throw new PhoneError(
+          'PHONE_UNICODE_INPUT_UNSUPPORTED',
+          'Unicode input helper is not installed; configure adb.unicodeImeApkPath with an absolute path to a reviewed ADB Keyboard APK, restart the plugin, then run setup_unicode_input again',
+        )
+      }
+      await this.client.text(
+        ['-s', this.id, 'install', '-r', apkPath],
+        this.config.diagnosticMaxBytes,
+        signal,
+      )
+      state = await this.adbKeyboardState(signal)
+      if (state.availability === 'not-installed') {
+        throw new PhoneError(
+          'PHONE_ADB_FAILED',
+          `ADB reported a successful install but ${ADB_KEYBOARD.component} is still unavailable`,
+        )
+      }
+    }
+    await this.withAdbKeyboard(signal, async () => {}, state)
   }
 
   /** @inheritdoc */
@@ -201,7 +258,7 @@ export class AdbPhoneDevice implements PhoneDevice {
       try {
         return await this.dumpHierarchyOnce(signal)
       } catch (error: unknown) {
-        signal?.throwIfAborted()
+        throwIfPhoneAborted(signal, 'UI hierarchy capture was cancelled')
         cause = error
         if (attempt < this.config.hierarchyAttempts) {
           await this.wait(this.config.hierarchyRetryDelayMs, signal)
@@ -268,6 +325,81 @@ export class AdbPhoneDevice implements PhoneDevice {
     return result.stdout
   }
 
+  /** Read the supported helper's install, enabled, and selection state. */
+  private async adbKeyboardState(signal?: AbortSignal): Promise<{
+    readonly availability: AdbKeyboardAvailability
+    readonly selected: string
+  }> {
+    const [installed, enabled, selected] = await Promise.all([
+      this.runShell(['ime', 'list', '-a', '-s'], signal),
+      this.runShell(['settings', 'get', 'secure', 'enabled_input_methods'], signal),
+      this.runShell(['settings', 'get', 'secure', 'default_input_method'], signal),
+    ])
+    return { availability: adbKeyboardAvailability(installed, enabled, selected), selected }
+  }
+
+  /** Use an installed helper temporarily, always restoring the user's selected and enabled IME state. */
+  private async withAdbKeyboard(
+    signal: AbortSignal | undefined,
+    operation: () => Promise<void>,
+    knownState?: { readonly availability: AdbKeyboardAvailability; readonly selected: string },
+  ): Promise<void> {
+    const state = knownState ?? await this.adbKeyboardState(signal)
+    if (state.availability === 'ready') {
+      await operation()
+      return
+    }
+    if (state.availability === 'not-installed') {
+      throw new PhoneError('PHONE_UNICODE_INPUT_UNSUPPORTED', adbKeyboardUnavailableMessage(state.availability))
+    }
+    const previous = selectedInputMethod(state.selected)
+    if (previous === undefined) {
+      throw new PhoneError(
+        'PHONE_UNICODE_INPUT_UNSUPPORTED',
+        'Unicode input helper cannot be selected safely because the current input method could not be identified for restoration',
+      )
+    }
+    const enableTemporarily = state.availability === 'not-enabled'
+    const selectTemporarily = !isAdbKeyboardComponent(previous)
+    let enabled = false
+    let selected = false
+    try {
+      if (enableTemporarily) {
+        enabled = true
+        await this.runShell(['ime', 'enable', ADB_KEYBOARD.component], signal)
+      }
+      if (selectTemporarily) {
+        selected = true
+        await this.runShell(['ime', 'set', ADB_KEYBOARD.component], signal)
+      }
+      const ready = await this.adbKeyboardState(signal)
+      if (ready.availability !== 'ready') {
+        throw new PhoneError('PHONE_ADB_FAILED', `ADB could not activate the Unicode input helper: ${adbKeyboardUnavailableMessage(ready.availability)}`)
+      }
+      await operation()
+    } finally {
+      const cleanupSignal = AbortSignal.timeout(this.config.commandTimeoutMs)
+      try {
+        if (selected) await this.runShell(['ime', 'set', previous], cleanupSignal)
+      } finally {
+        if (enabled) await this.runShell(['ime', 'disable', ADB_KEYBOARD.component], cleanupSignal)
+      }
+    }
+  }
+
+  /** Send one package-scoped ADB Keyboard broadcast with optional UTF-8 Base64 text. */
+  private async broadcastAdbKeyboard(action: string, text: string | undefined, signal?: AbortSignal): Promise<void> {
+    await this.runShell([
+      'am',
+      'broadcast',
+      '-a',
+      action,
+      '-p',
+      ADB_KEYBOARD.packageName,
+      ...(text === undefined ? [] : ['--es', 'msg', Buffer.from(text, 'utf8').toString('base64')]),
+    ], signal)
+  }
+
   private async assertCoordinates(points: readonly (readonly [number, number])[], signal?: AbortSignal): Promise<void> {
     for (const [x, y] of points) {
       if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y)) {
@@ -289,6 +421,14 @@ export class AdbPhoneDevice implements PhoneDevice {
 /** Escape the argument format parsed by Android's `input text` command. */
 function escapeInputText(text: string): string {
   return text.replace(/%/gu, '%25').replace(/ /gu, '%s').replace(/([\\&<>;()|'"`$])/gu, '\\$1')
+}
+
+/** Explain the exact user-owned helper prerequisite without silently mutating the device. */
+function adbKeyboardUnavailableMessage(availability: Exclude<AdbKeyboardAvailability, 'ready'>): string {
+  const prerequisite = availability === 'not-installed'
+    ? 'not installed'
+    : availability === 'not-enabled' ? 'not enabled' : 'not selected as the current input method'
+  return `Unicode input is unavailable because ADB Keyboard (${ADB_KEYBOARD.component}) is ${prerequisite}`
 }
 
 /** Add an optional boolean without assigning an explicit undefined. */

@@ -35,6 +35,12 @@ export function classifyPhoneAction(
   action: PhoneAction,
   observation: PhoneObservation,
 ): PhoneApprovalRequest | undefined {
+  if (action.type === 'setup_unicode_input') {
+    return {
+      reason: 'The Unicode input helper must be explicitly authorized before device settings change.',
+      impact: 'A configured APK may be installed, and the current Android input method will be switched temporarily and restored.',
+    }
+  }
   const target = targetFor(action, observation)
   const label = target === undefined
     ? action.type === 'press_key' && action.key === 'enter'

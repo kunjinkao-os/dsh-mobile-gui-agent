@@ -32,6 +32,8 @@ export const PHONE_ACTION_SCHEMA = {
     object({ type: literal('long_press'), x: requiredInteger(), y: requiredInteger(), duration_ms: optionalInteger() }),
     object({ type: literal('swipe'), x1: requiredInteger(), y1: requiredInteger(), x2: requiredInteger(), y2: requiredInteger(), duration_ms: optionalInteger() }),
     object({ type: literal('input_text'), text: requiredString() }),
+    object({ type: literal('replace_text'), text: requiredString() }),
+    object({ type: literal('setup_unicode_input') }),
     object({ type: literal('press_key'), key: enumString(PHONE_KEYS) }),
     object({ type: literal('back') }),
     object({ type: literal('home') }),
@@ -43,7 +45,13 @@ export const PHONE_ACTION_SCHEMA = {
 
 /** Complete `phone_act` parameter root. */
 export const PHONE_ACTION_PARAMETERS = {
-  action: { ...PHONE_ACTION_SCHEMA, required: true },
+  action: {
+    oneOf: [
+      ...PHONE_ACTION_SCHEMA.oneOf,
+      object({ action: { ...PHONE_ACTION_SCHEMA, required: true } }),
+    ],
+    required: true,
+  },
 } as const satisfies ParameterSchemaSpec
 
 /**
@@ -52,7 +60,8 @@ export const PHONE_ACTION_PARAMETERS = {
  * @returns Canonical camelCase action.
  */
 export function parsePhoneAction(value: unknown): PhoneAction {
-  const action = value as Record<string, unknown>
+  const outer = record(value)
+  const action = outer.type === undefined && outer.action !== undefined ? record(outer.action) : outer
   switch (action.type) {
     case 'tap_element':
       return {
@@ -80,6 +89,9 @@ export function parsePhoneAction(value: unknown): PhoneAction {
       }
     case 'input_text':
       return { type: 'input_text', text: nonEmptyString(action.text, 'text', false) }
+    case 'replace_text':
+      return { type: 'replace_text', text: nonEmptyString(action.text, 'text', false) }
+    case 'setup_unicode_input': return { type: 'setup_unicode_input' }
     case 'press_key':
       return { type: 'press_key', key: phoneKey(action.key) }
     case 'back': return { type: 'back' }
@@ -94,6 +106,14 @@ export function parsePhoneAction(value: unknown): PhoneAction {
       }
     default: throw new Error(`phone_act: unknown action type ${JSON.stringify(action.type)}`)
   }
+}
+
+/** Require one object at the action wire boundary. */
+function record(value: unknown): Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new Error('phone_act: action must be an object')
+  }
+  return value as Record<string, unknown>
 }
 
 /** Materialize a bounded optional duration. */

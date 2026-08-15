@@ -9,6 +9,8 @@ describe('phone_act schema', () => {
     { type: 'long_press', x: 100, y: 200, duration_ms: 800 },
     { type: 'swipe', x1: 100, y1: 800, x2: 100, y2: 200, duration_ms: 300 },
     { type: 'input_text', text: 'hello world' },
+    { type: 'replace_text', text: '' },
+    { type: 'setup_unicode_input' },
     { type: 'press_key', key: 'enter' },
     { type: 'back' },
     { type: 'home' },
@@ -20,6 +22,16 @@ describe('phone_act schema', () => {
     expect(parsePhoneAction(action).type).toBe(action.type)
   })
 
+  it('parses an atomic empty replacement as a clear operation', () => {
+    expect(parsePhoneAction({ type: 'replace_text', text: '' })).toEqual({ type: 'replace_text', text: '' })
+  })
+
+  it('accepts and unwraps one accidental nested action object', () => {
+    const nested = { action: { action: { type: 'tap', x: 100, y: 200 } } }
+    expect(validateArgs(PHONE_ACTION_PARAMETERS, nested)).toEqual([])
+    expect(parsePhoneAction(nested.action)).toEqual({ type: 'tap', x: 100, y: 200 })
+  })
+
   it.each([
     { action: {} },
     { action: { type: 'tap', x: 1.5, y: 2 } },
@@ -28,6 +40,7 @@ describe('phone_act schema', () => {
     { action: { type: 'open_app', package_name: '' } },
     { action: { type: 'wait', ms: 70_000 } },
     { action: { type: 'back', x: 1 } },
+    { action: { action: { action: { type: 'back' } } } },
   ])('rejects an invalid action %#', (value) => {
     const violations = validateArgs(PHONE_ACTION_PARAMETERS, value)
     if (violations.length > 0) return

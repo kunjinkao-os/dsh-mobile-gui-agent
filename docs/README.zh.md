@@ -37,7 +37,7 @@ dsh --profile web
 
 ## 能力
 
-- ADB 设备发现、无线连接、截图、UIAutomator hierarchy、点击、长按、滑动、文本输入、按键、返回、主页和启动应用
+- ADB 设备发现、无线连接、截图、UIAutomator hierarchy、点击、长按、滑动、经验证的文本输入/替换、按键、返回、主页和启动应用
 - 截图与裁剪压缩后的语义 UI 共同构成观察，每轮元素使用短 ID
 - 严格的 `phone_observe` 与 `phone_act` Harness 工具
 - 每个模型回合只执行一个有意义动作，随后重新观察并确定性验证
@@ -62,7 +62,7 @@ dsh --profile web
    目标行必须是 `device`，不能是 `offline` 或 `unauthorized`。
 5. 使用 DeepSeek Harness Web profile。Phone 是浏览器客户端贡献，纯 headless profile 不会显示该标签页。
 
-不需要 root，也不需要向手机安装 APK。
+观察、导航和可打印 ASCII 输入不需要 root，也不要求手机安装 APK。Unicode 输入使用外部 ADB Keyboard helper（`com.android.adbkeyboard/.AdbIME`）。只要 helper 已安装，插件即使在它未启用时也能发现它，并仅在本次 Unicode 输入期间临时启用和选中，完成后恢复用户原输入法及启用状态；模型无需先执行初始化，用户也无需手工切换。helper 确实缺失时，可用 `adb.unicodeImeApkPath` 配置一个已审查 APK 在宿主机上的绝对路径；插件不会下载 APK，安装仍然需要 Harness 显式审批。
 
 ## 安装方式
 
@@ -140,6 +140,7 @@ adb devices -l
 
 关键配置：
 
+- `adb.unicodeImeApkPath`：可选；宿主机上已审查 ADB Keyboard APK 的绝对路径。该路径不能由模型传入。已经安装的 helper 会通过 Android 全量 IME 列表发现，插件按需临时启用/选中并在输入后恢复，无需审批。helper 缺失且配置了该路径时，Agent 可调用 `setup_unicode_input`，安装始终需要一次性审批。插件不内置也不下载 [ADBKeyBoard](https://github.com/senzhk/ADBKeyBoard)，配置前应自行审查源码、APK 和许可证。
 - `adb.commandTimeoutMs`：单个 ADB 子进程的超时。
 - `agent.actionTimeoutMs`：动作、页面稳定等待和动作后观察的总超时，应大于 ADB 命令超时；较慢的无线设备可设为 30–60 秒。
 - `agent.maxSteps`、`agent.taskTimeoutMs`：限制完整任务。
@@ -166,7 +167,7 @@ dsh.client 浏览器贡献
 
 规划与回合执行仍由 Harness 现有 Agent 负责。启动 Phone run 后，插件只在该 Agent 范围安装 Phone 工具和专用 system prompt。每次 `phone_act` 会重新获取动作前状态、验证严格 action、解析元素边界、按需审批、通过 `PhoneDevice` 执行、等待画面稳定、再次获取状态、验证结果，再把新观察交回同一 Agent loop。
 
-压缩 hierarchy 会过滤不可见和无意义容器，优先保留文本与交互节点，为元素分配短 ID，并限制元素数和序列化字节数。`tap_element` 同时携带 observation ID；屏幕改变后，旧的语义坐标会被拒绝。
+压缩 hierarchy 会过滤不可见和无意义容器，优先保留文本与交互节点，为元素分配短 ID，并限制元素数和序列化字节数。`tap_element` 同时携带 observation ID；执行前会重新核对目标元素的 resource ID、class、content description 与 bounds。无关动画不会阻塞动作，但目标移动、消失、身份变化或匹配不唯一时仍会按过期观察拒绝。
 
 ## 模型体验
 
@@ -178,6 +179,7 @@ dsh.client 浏览器贡献
 
 - 模型不能提交任意 ADB shell 文本；底层诊断命令使用封闭的 `PhoneShellRequest` 分类。
 - `approvalEnabled` 开启时，具有真实副作用的语义控件复用 Harness 审批服务。
+- Unicode helper 初始化即使在普通动作审批关闭时也始终要求 Harness 审批服务。
 - 审批只允许一次；拒绝、缺少审批 Provider 或取消会成为结构化动作失败。
 - 原始坐标动作不一定能识别语义副作用。涉及账号、支付或敏感数据时，应人工核对目标并配置严格的 Harness 权限。
 - 所有设备动作都是真实动作。评估时使用测试设备和非生产账号。
@@ -187,7 +189,7 @@ dsh.client 浏览器贡献
 ## 已知限制
 
 - UIAutomator 可能遗漏 Canvas、游戏、纯图片和部分 WebView 控件。
-- ADB 非 ASCII 文本输入行为取决于 Android 构建和当前输入法。
+- Unicode 文本输入要求兼容的外部 ADB Keyboard helper。已安装 helper 会无感启用、切换并恢复；安装缺失 helper 仍要求配置 `adb.unicodeImeApkPath` 并显式审批。
 - 无线 ADB 的延迟与可靠性取决于网络和当前 Android 调试端口。
 - 原始坐标动作不一定能按语义判断影响；应优先使用语义元素并核对审批提示。
 - MVP 在观察和动作后刷新截图，不提供 scrcpy 视频流。
@@ -237,7 +239,15 @@ UIAutomator 不会暴露所有 Canvas、WebView、游戏或自定义渲染控件
 
 ### 文本输入不正确
 
-ADB 文本输入对已聚焦的普通文本框最可靠。非 ASCII 输入取决于设备键盘和 Android 构建。先聚焦文本框，并在继续前验证输入结果。
+ADB 文本输入对已聚焦的普通文本框最可靠。可打印 ASCII 使用 Android 原生 `input text`；Unicode 通过 ADB Keyboard（`com.android.adbkeyboard/.AdbIME`）接收 UTF-8 Base64 广播。可用以下只读命令检查状态：
+
+```bash
+adb shell ime list -s
+adb shell settings get secure enabled_input_methods
+adb shell settings get secure default_input_method
+```
+
+插件用 `ime list -a -s` 判断是否安装，不会再把“已安装但未启用”的 IME 误判为缺失。ADB Keyboard 已安装时，`input_text` 和 `replace_text` 会按需临时启用/选中它，并在广播完成或取消后恢复原输入法及原启用状态。helper 缺失时，把 `adb.unicodeImeApkPath` 设为你已审查 APK 的绝对路径；Agent 会调用不能绕过 Harness 审批的 `setup_unicode_input`，审批后仅在确实缺失时安装。未配置路径时，初始化返回 `PHONE_UNICODE_INPUT_UNSUPPORTED`，Agent 会停止而不是重试。`replace_text` 会单步更新已聚焦文本框，不再逐字符按 Delete。
 
 ## 许可证
 

@@ -15,4 +15,13 @@ export declare class PhoneError extends Error {
      */
     constructor(code: PhoneErrorCode, message: string, cause?: unknown);
 }
+/**
+ * Convert any AbortSignal reason into a structured Phone error without object stringification.
+ * @param signal - Aborted cooperative signal.
+ * @param fallback - Contextual message used when the reason is not an Error or string.
+ * @returns A stable Phone cancellation error preserving the original cause.
+ */
+export declare function phoneAbortError(signal: AbortSignal, fallback: string): PhoneError;
+/** Throw a structured cancellation only when the optional signal is aborted. */
+export declare function throwIfPhoneAborted(signal: AbortSignal | undefined, fallback: string): void;
 //# sourceMappingURL=error.d.ts.map

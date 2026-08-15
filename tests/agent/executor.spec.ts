@@ -1,6 +1,6 @@
 import { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
-import { PhoneDeviceId, PhoneObservationId } from '../../src/core/index.ts'
+import { PhoneDeviceId, PhoneError, PhoneObservationId } from '../../src/core/index.ts'
 import type { PhoneUIElement } from '../../src/core/index.ts'
 import { PhoneActionExecutor, resolveConfig } from '../../src/agent/index.ts'
 import type { PhoneApprovalRequest } from '../../src/agent/index.ts'
@@ -69,6 +69,98 @@ describe('PhoneActionExecutor', () => {
     )
     expect(result).toMatchObject({ executed: false, error: { code: 'PHONE_ELEMENT_NOT_FOUND' } })
     expect(device.operations).toEqual([])
+  })
+
+  it('reports an unavailable Unicode capability as not executed', async () => {
+    const before = createFakeCapture({ state: 'search', elements: [] })
+    const device = new FakePhoneDevice({
+      device: { id: PhoneDeviceId('fake-1'), status: 'device' },
+      initialScreen: 'search',
+      screens: [{
+        id: 'search',
+        capture: before,
+        transitions: [{
+          operation: { type: 'input_text', text: '中文' },
+          to: 'search',
+          error: new PhoneError('PHONE_UNICODE_INPUT_UNSUPPORTED', 'helper missing'),
+        }],
+      }],
+    })
+    const executor = new PhoneActionExecutor(new Context(), resolveConfig({ approvalEnabled: false }))
+
+    const result = await executor.execute(
+      {} as Agent,
+      device,
+      before,
+      { type: 'input_text', text: '中文' },
+      new AbortController().signal,
+    )
+
+    expect(result).toMatchObject({
+      executed: false,
+      error: { code: 'PHONE_UNICODE_INPUT_UNSUPPORTED' },
+      verification: { success: false },
+    })
+  })
+
+  it('requires approval for Unicode setup even when ordinary action approvals are disabled', async () => {
+    const before = createFakeCapture({ state: 'search', elements: [] })
+    const device = new FakePhoneDevice({
+      device: { id: PhoneDeviceId('fake-1'), status: 'device' },
+      initialScreen: 'search',
+      screens: [{
+        id: 'search',
+        capture: before,
+        transitions: [{ operation: { type: 'setup_unicode_input' }, to: 'search' }],
+      }],
+    })
+    const executor = new PhoneActionExecutor(new Context(), resolveConfig({ approvalEnabled: false }))
+
+    const result = await executor.execute(
+      {} as Agent,
+      device,
+      before,
+      { type: 'setup_unicode_input' },
+      new AbortController().signal,
+    )
+
+    expect(result).toMatchObject({ executed: false, error: { code: 'PHONE_APPROVAL_DENIED' } })
+    expect(device.operations).toEqual([])
+  })
+
+  it('starts the device action timeout only after a human approval settles', async () => {
+    const before = createFakeCapture({ state: 'search', elements: [] })
+    const device = new FakePhoneDevice({
+      device: { id: PhoneDeviceId('fake-1'), status: 'device' },
+      initialScreen: 'search',
+      screens: [{
+        id: 'search',
+        capture: before,
+        transitions: [{ operation: { type: 'setup_unicode_input' }, to: 'search' }],
+      }],
+    })
+    const ctx = new Context()
+    ctx.provide('approval', {
+      request: ({ signal }: { readonly signal: AbortSignal }) => new Promise<'allowed-once' | 'cancelled'>(resolve => {
+        const timer = setTimeout(() => resolve('allowed-once'), 25)
+        signal.addEventListener('abort', () => {
+          clearTimeout(timer)
+          resolve('cancelled')
+        }, { once: true })
+      }),
+    } as never)
+    const executor = new PhoneActionExecutor(ctx, resolveConfig({ approvalEnabled: false, actionTimeoutMs: 5 }))
+
+    const result = await executor.execute(
+      {} as Agent,
+      device,
+      before,
+      { type: 'setup_unicode_input' },
+      new AbortController().signal,
+    )
+
+    expect(result).toMatchObject({ executed: true, verification: { success: true } })
+    expect(device.operations).toEqual([{ type: 'setup_unicode_input' }])
   })
 
   it('publishes approval metadata before the shared approval request executes the action', async () => {

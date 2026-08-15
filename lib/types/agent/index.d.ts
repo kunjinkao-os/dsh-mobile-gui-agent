@@ -10,7 +10,9 @@ export { resolveConfig } from './config.ts';
 export type { ResolvedConfig } from './config.ts';
 export { PhoneActionExecutor } from './executor.ts';
 export type { ExecutedPhoneAction } from './executor.ts';
-export { PHONE_AGENT_PROMPT } from './prompt.ts';
+export { findStablePhoneElement, revalidateTapElementAction } from './elements.ts';
+export type { RejectedTapElementAction, RevalidatedTapElementAction } from './elements.ts';
+export { PHONE_AGENT_PROMPT, PHONE_TERMINAL_PROMPT } from './prompt.ts';
 export { serializePhoneActionResult, serializePhoneObservation } from './serializer.ts';
 export { PhoneStuckDetector } from './stuck-detector.ts';
 export type { StuckRecord } from './stuck-detector.ts';
@@ -57,8 +59,10 @@ export declare class PhoneAgentService extends PhoneRunService {
     private readonly executor;
     private readonly runs;
     private readonly lastViews;
+    private readonly terminalFibers;
     private readonly devices;
     private readonly knownDevices;
+    private disposing;
     /**
      * Register the concrete `ctx.phoneRuns` provider.
      * @param ctx - Host context carrying Agent, Phone, attachment, LLM, prompt, and tool services.
@@ -121,6 +125,8 @@ export declare class PhoneAgentService extends PhoneRunService {
      * @returns Terminal stopped view.
      */
     stop(agent: Agent): Promise<PhoneRunView>;
+    /** Release a run whose owning Agent turn ended without a terminal Phone action. */
+    private stopAbandonedRun;
     private actSerial;
     private finish;
     private rejectedAction;
@@ -132,6 +138,8 @@ export declare class PhoneAgentService extends PhoneRunService {
     private stopInternal;
     private finalizeWhenIdle;
     private finalize;
+    /** Remove the safe post-run facade before mounting another active Phone scope. */
+    private clearTerminalScope;
     private publishDeviceSnapshot;
     private publishDeviceState;
     private requireRun;

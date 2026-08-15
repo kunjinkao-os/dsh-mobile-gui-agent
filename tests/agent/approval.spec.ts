@@ -49,4 +49,12 @@ describe('Phone approval classification', () => {
     expect(classifyPhoneAction({ type: 'open_app', packageName: 'com.android.settings' }, state)).toBeUndefined()
     expect(classifyPhoneAction({ type: 'input_text', text: 'draft' }, state)).toBeUndefined()
   })
+
+  it('always requires approval before setting up Unicode input', () => {
+    const state = observation(button('Search'))
+    expect(classifyPhoneAction({ type: 'setup_unicode_input' }, state)).toMatchObject({
+      reason: expect.stringContaining('Unicode input helper'),
+      impact: expect.stringContaining('APK'),
+    })
+  })
 })

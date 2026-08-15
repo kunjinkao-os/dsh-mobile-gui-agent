@@ -209,6 +209,10 @@ export interface PhoneDevice {
   swipe(x1: number, y1: number, x2: number, y2: number, durationMs: number, signal?: AbortSignal): Promise<void>
   /** Enter text through Android's current focused input. */
   inputText(text: string, signal?: AbortSignal): Promise<void>
+  /** Replace all text in Android's current focused input. */
+  replaceText(text: string, signal?: AbortSignal): Promise<void>
+  /** Explicitly authorize and prepare the configured Unicode input helper for this device handle. */
+  setupUnicodeInput?(signal?: AbortSignal): Promise<void>
   /** Press one closed-vocabulary Android key. */
   pressKey(key: PhoneKey, signal?: AbortSignal): Promise<void>
   /** Navigate back. */
@@ -232,6 +236,8 @@ export type PhoneAction =
   | { readonly type: 'long_press'; readonly x: number; readonly y: number; readonly durationMs?: number }
   | { readonly type: 'swipe'; readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number; readonly durationMs?: number }
   | { readonly type: 'input_text'; readonly text: string }
+  | { readonly type: 'replace_text'; readonly text: string }
+  | { readonly type: 'setup_unicode_input' }
   | { readonly type: 'press_key'; readonly key: PhoneKey }
   | { readonly type: 'back' }
   | { readonly type: 'home' }

@@ -29,6 +29,10 @@ export declare class AdbPhoneDevice implements PhoneDevice {
     /** @inheritdoc */
     inputText(text: string, signal?: AbortSignal): Promise<void>;
     /** @inheritdoc */
+    replaceText(text: string, signal?: AbortSignal): Promise<void>;
+    /** @inheritdoc */
+    setupUnicodeInput(signal?: AbortSignal): Promise<void>;
+    /** @inheritdoc */
     pressKey(key: PhoneKey, signal?: AbortSignal): Promise<void>;
     /** @inheritdoc */
     back(signal?: AbortSignal): Promise<void>;
@@ -47,6 +51,12 @@ export declare class AdbPhoneDevice implements PhoneDevice {
     private dumpHierarchyOnce;
     private diagnostic;
     private runShell;
+    /** Read the supported helper's install, enabled, and selection state. */
+    private adbKeyboardState;
+    /** Use an installed helper temporarily, always restoring the user's selected and enabled IME state. */
+    private withAdbKeyboard;
+    /** Send one package-scoped ADB Keyboard broadcast with optional UTF-8 Base64 text. */
+    private broadcastAdbKeyboard;
     private assertCoordinates;
 }
 //# sourceMappingURL=adb-device.d.ts.map

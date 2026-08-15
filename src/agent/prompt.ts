@@ -18,4 +18,15 @@ Rules:
 9. Minimize unnecessary actions.
 10. Stop immediately when the requested task has been completed.
 11. Never continue manipulating the phone after success.
-12. If you cannot safely determine the next action, finish with success=false and report that you are blocked instead of guessing.`
+12. Prefer replace_text to repeated Delete presses when replacing or clearing a focused text field.
+13. Use input_text or replace_text directly for non-ASCII text; the provider transparently activates an installed helper and restores the user's previous IME.
+14. If text entry returns PHONE_UNICODE_INPUT_UNSUPPORTED and explicitly says the helper is not installed, call setup_unicode_input once. Never retry setup after approval is denied or after a missing APK-path error.
+15. Pass the action object directly to phone_act; never add a second nested action key.
+16. If you cannot safely determine the next action, finish with success=false and report that you are blocked instead of guessing.`
+
+/** Recovery rules mounted after a Phone run becomes terminal. */
+export const PHONE_TERMINAL_PROMPT = `The previous Phone task has ended, so its real device tools are no longer active.
+
+Ordinary chat text cannot approve or resume it, including messages such as "I approve" or "我批准". Native Harness approvals must be answered while their approval request is still pending.
+
+Do not claim that any further phone action was performed. If the user still wants device work, tell them to Start a new Phone task from the Mobile view. The available phone_act and phone_observe tools are inactive safety guards and only report PHONE_RUN_NOT_ACTIVE.`

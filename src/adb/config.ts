@@ -1,11 +1,14 @@
 /** ADB provider configuration and explicit default resolution. */
 
+import { isAbsolute } from 'node:path'
 import type { Config } from './index.ts'
 
 /** Complete validated ADB provider configuration. */
 export interface ResolvedConfig {
   /** Resolved executable setting. */
   readonly adbPath: string
+  /** User-reviewed helper APK eligible for an approved install. */
+  readonly unicodeImeApkPath?: string
   /** Resolved command timeout. */
   readonly commandTimeoutMs: number
   /** Resolved process grace. */
@@ -42,6 +45,7 @@ export interface ResolvedConfig {
 export function resolveConfig(config: Config): ResolvedConfig {
   const resolved: ResolvedConfig = {
     adbPath: config.adbPath ?? 'adb',
+    ...(config.unicodeImeApkPath === undefined ? {} : { unicodeImeApkPath: config.unicodeImeApkPath }),
     commandTimeoutMs: config.commandTimeoutMs ?? 10_000,
     processGraceMs: config.processGraceMs ?? 1_000,
     screenshotMaxBytes: config.screenshotMaxBytes ?? 16 * 1024 * 1024,
@@ -57,6 +61,14 @@ export function resolveConfig(config: Config): ResolvedConfig {
     stableDifferenceThreshold: config.stableDifferenceThreshold ?? 0.01,
   }
   if (resolved.adbPath.trim().length === 0) throw new Error('phone-adb: adbPath must be non-empty')
+  if (resolved.unicodeImeApkPath !== undefined) {
+    if (resolved.unicodeImeApkPath.trim().length === 0) {
+      throw new Error('phone-adb: unicodeImeApkPath must be non-empty when configured')
+    }
+    if (!isAbsolute(resolved.unicodeImeApkPath)) {
+      throw new Error('phone-adb: unicodeImeApkPath must be an absolute path')
+    }
+  }
   const positiveIntegers: readonly (keyof ResolvedConfig)[] = [
     'commandTimeoutMs',
     'processGraceMs',

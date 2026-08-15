@@ -10,4 +10,17 @@ export declare const inject: string[];
  * @param ctx - Agent-scoped context carrying `ctx.phoneRuns` and `ctx.tools`.
  */
 export declare function apply(ctx: Context): void;
+/** Terminal run state exposed by the safe inactive Phone tool facade. */
+export interface InactivePhoneToolState {
+    readonly status: string;
+    readonly message?: string;
+}
+/**
+ * Register no-op Phone tools after the real run scope has ended.
+ *
+ * Keeping the public names resolvable prevents a model from hitting Harness's
+ * UNKNOWN_TOOL path when conversation history contains earlier Phone calls.
+ * These implementations never resolve a device or execute an Android action.
+ */
+export declare function applyInactive(ctx: Context, state: InactivePhoneToolState): void;
 //# sourceMappingURL=index.d.ts.map

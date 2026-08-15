@@ -26,6 +26,8 @@ export function describePhoneAction(action: PhoneAction): string {
     case 'long_press': return `long press (${action.x}, ${action.y})`
     case 'swipe': return `swipe (${action.x1}, ${action.y1}) → (${action.x2}, ${action.y2})`
     case 'input_text': return `input ${JSON.stringify(action.text)}`
+    case 'replace_text': return `replace text with ${JSON.stringify(action.text)}`
+    case 'setup_unicode_input': return 'set up Unicode input'
     case 'press_key': return `press ${action.key}`
     case 'back': return 'back'
     case 'home': return 'home'

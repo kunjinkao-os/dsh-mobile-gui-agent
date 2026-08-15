@@ -1,6 +1,7 @@
 /** Deterministic before/after Phone action verification. */
 
 import type { PhoneAction, PhoneObservation, PhoneUIElement, PhoneVerification } from '../core/index.ts'
+import { findStablePhoneElement } from './elements.ts'
 
 /**
  * Compare independent UI evidence after one device action.
@@ -29,9 +30,16 @@ export function verifyPhoneAction(
   if (screenshotChanged) evidence.push('screenshot changed')
   const changed = appChanged || activityChanged || geometryChanged || uiChanged || screenshotChanged
 
+  const textVerification = verifyTextAction(before, action, after, evidence)
+  if (textVerification !== undefined) return { success: textVerification, changed, evidence }
+
+  if (action.type === 'setup_unicode_input') {
+    evidence.push('the provider installed or probed the Unicode helper and restored the previous input method')
+    return { success: true, changed, evidence }
+  }
+
   if (target?.checked !== undefined) {
-    const matching = after.elements.find(element => element.fingerprint === target.fingerprint)
-      ?? after.elements.find(element => element.resourceId !== undefined && element.resourceId === target.resourceId)
+    const matching = findStablePhoneElement(target, after.elements)
     if (matching?.checked !== undefined && matching.checked !== target.checked) {
       evidence.push(`target checked changed from ${String(target.checked)} to ${String(matching.checked)}`)
       return { success: true, changed: true, evidence }
@@ -53,4 +61,49 @@ export function verifyPhoneAction(
   }
   if (!changed) evidence.push('no foreground, hierarchy, geometry, or screenshot change was observed')
   return { success: changed, changed, evidence }
+}
+
+/** Verify text-editing actions against the focused editable field, never the whole screen. */
+function verifyTextAction(
+  before: PhoneObservation,
+  action: PhoneAction,
+  after: PhoneObservation,
+  evidence: string[],
+): boolean | undefined {
+  if (action.type === 'press_key' && action.key !== 'delete') return undefined
+  if (action.type !== 'press_key' && action.type !== 'input_text' && action.type !== 'replace_text') return undefined
+  const beforeField = before.elements.find(element => element.editable && element.focused)
+  if (beforeField === undefined) {
+    evidence.push('no focused editable field was present before the text action')
+    return false
+  }
+  const afterField = findStablePhoneElement(beforeField, after.elements)
+  if (afterField === undefined) {
+    evidence.push('the focused editable field could not be matched after the text action')
+    return false
+  }
+  const beforeText = beforeField.text ?? ''
+  const afterText = afterField.text ?? ''
+  if (action.type === 'press_key') {
+    if (Array.from(afterText).length < Array.from(beforeText).length) {
+      evidence.push(`focused editable text length changed from ${Array.from(beforeText).length} to ${Array.from(afterText).length}`)
+      return true
+    }
+    evidence.push('focused editable text did not become shorter')
+    return false
+  }
+  if (action.type === 'input_text') {
+    if (afterText !== beforeText) {
+      evidence.push('focused editable text changed after input')
+      return true
+    }
+    evidence.push('focused editable text did not change after input')
+    return false
+  }
+  if (afterText === action.text && afterText !== beforeText) {
+    evidence.push('focused editable text matches the requested replacement')
+    return true
+  }
+  evidence.push('focused editable text does not show the requested replacement')
+  return false
 }
