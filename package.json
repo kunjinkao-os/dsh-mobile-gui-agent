@@ -1,6 +1,6 @@
 {
   "name": "dsh-mobile-gui-agent",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Android Mobile GUI Agent plugin for DeepSeek Harness with ADB control, verified iterative actions, approval, and a Web mobile view",
   "type": "module",
   "main": "lib/index.js",
@@ -44,6 +44,7 @@
     "docs",
     "cordis.patch.yml",
     "README.md",
+    "CHANGELOG.md",
     "SECURITY.md",
     "LICENSE"
   ],

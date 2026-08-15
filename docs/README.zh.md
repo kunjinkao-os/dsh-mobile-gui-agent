@@ -6,7 +6,7 @@
 [![Android](https://img.shields.io/badge/Android-ADB-3DDC84?logo=android&logoColor=white)](https://developer.android.com/tools/adb)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../LICENSE)
 
-[English](../README.md) | 中文
+[English](../README.md) | 中文 | [更新日志](CHANGELOG.zh.md)
 
 `dsh-mobile-gui-agent` 是一个可安装的 DeepSeek Harness Android GUI Agent 插件。它通过 ADB 控制真机或模拟器，在 Harness Web UI 中增加 **mobile_gui_agent** 入口，并让每个任务严格执行“观察 → 决策 → 动作 → 验证”的循环。
 
@@ -18,7 +18,7 @@
 
 ```bash
 adb devices -l
-dsh plugin --profile web add github:kunjinkao-os/dsh-mobile-gui-agent#v0.1.1
+dsh plugin --profile web add github:kunjinkao-os/dsh-mobile-gui-agent#v0.2.0
 dsh --profile web --dump-config
 dsh --profile web
 ```
@@ -98,13 +98,13 @@ pnpm dsh --profile web
 仓库提交了预构建 `lib/`，因此固定 Git 提交安装时无需允许依赖构建脚本：
 
 ```bash
-dsh plugin --profile web add github:kunjinkao-os/dsh-mobile-gui-agent#v0.1.1
+dsh plugin --profile web add github:kunjinkao-os/dsh-mobile-gui-agent#v0.2.0
 ```
 
 如需不可变的审查目标，可把发布标签替换为对应提交 SHA。也可以直接安装 Release tarball，不需要 Git 构建步骤：
 
 ```bash
-dsh plugin --profile web add ./dsh-mobile-gui-agent-0.1.1.tgz
+dsh plugin --profile web add ./dsh-mobile-gui-agent-0.2.0.tgz
 ```
 
 安装能控制真实设备的插件时，应固定到经过审查的标签或提交。
