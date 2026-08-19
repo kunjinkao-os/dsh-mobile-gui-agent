@@ -330,6 +330,21 @@ export interface PhoneVisionRequest {
 /** Active Phone run lifecycle state. */
 export type PhoneRunStatus = 'starting' | 'running' | 'pausing' | 'paused' | 'stopping' | 'completed' | 'failed' | 'stopped'
 
+/** Observable phase of an action that has not settled yet. */
+export type PhoneRunStepPhase = 'observing' | 'executing' | 'awaiting_approval' | 'stabilizing' | 'verifying'
+
+/** User-facing activity derived from the run lifecycle and pending action. */
+export type PhoneRunActivity = PhoneRunStepPhase | 'starting' | 'thinking' | 'paused' | 'stopping' | 'finished'
+
+/** One action currently progressing through the Phone runtime. */
+export interface PhonePendingStep {
+  readonly step: number
+  readonly actionId: PhoneActionId
+  readonly action: PhoneAction
+  readonly phase: PhoneRunStepPhase
+  readonly startedAt: number
+}
+
 /** One compact step exposed in the bounded run view and GUI. */
 export interface PhoneRunStep {
   /** One-based action step number. */
@@ -338,8 +353,12 @@ export interface PhoneRunStep {
   readonly action: PhoneAction
   /** Verification result. */
   readonly result: PhoneActionResult
-  /** Start time in Unix milliseconds. */
+  /** Compatibility completion timestamp in Unix milliseconds. */
   readonly timestamp: number
+  /** Time at which the runtime accepted the action. */
+  readonly startedAt?: number
+  /** Time at which execution and verification settled. */
+  readonly completedAt?: number
 }
 
 /** JSON-safe active-run state consumed by Remote and the Web GUI. */
@@ -352,6 +371,8 @@ export interface PhoneRunView {
   readonly task: string
   /** Current lifecycle state. */
   readonly status: PhoneRunStatus
+  /** Current user-visible runtime activity. */
+  readonly activity?: PhoneRunActivity
   /** Completed action count. */
   readonly stepCount: number
   /** Consecutive failed-action count. */
@@ -364,6 +385,12 @@ export interface PhoneRunView {
   readonly observation?: PhoneObservation
   /** Bounded recent steps. */
   readonly steps: readonly PhoneRunStep[]
+  /** First retained step number, or the next step number when the trace is empty. */
+  readonly traceStartStep?: number
+  /** Whether older completed steps were removed by the trace bound. */
+  readonly traceTruncated?: boolean
+  /** Action currently executing, approving, stabilizing, or verifying. */
+  readonly pendingStep?: PhonePendingStep
   /** Terminal or lifecycle failure message. */
   readonly message?: string
 }

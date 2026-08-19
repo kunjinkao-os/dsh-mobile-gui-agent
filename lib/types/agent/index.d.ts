@@ -145,6 +145,7 @@ export declare class PhoneAgentService extends PhoneRunService {
     private requireRun;
     private assertRunning;
     private runSignal;
+    private updatePendingPhase;
     private enqueue;
     private view;
 }

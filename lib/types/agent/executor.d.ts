@@ -19,6 +19,8 @@ export interface ExecutedPhoneAction {
     /** Semantic element resolved before execution. */
     readonly target?: PhoneUIElement;
 }
+/** Runtime progress exposed while one action is still unsettled. */
+export type PhoneActionExecutionPhase = 'executing' | 'awaiting_approval' | 'stabilizing';
 /** Executes one approved Phone action against one device handle. */
 export declare class PhoneActionExecutor {
     private readonly ctx;
@@ -36,11 +38,12 @@ export declare class PhoneActionExecutor {
      * @param before - Fresh pre-action state.
      * @param action - Strict non-terminal action.
      * @param signal - Run and tool cancellation.
-     * @param onApprovalRequired - Optional live-event callback before the shared approval request opens.
+     * @param onApprovalRequired - Optional callback before the shared approval request opens.
+     * @param onProgress - Optional callback publishing execution progress.
      * @returns Execution, stabilization, verification, and recoverable error facts.
      */
     execute(agent: Agent, device: PhoneDevice, before: PhoneCapture, action: Exclude<PhoneAction, {
         readonly type: 'finish';
-    }>, signal: AbortSignal, onApprovalRequired?: (request: PhoneApprovalRequest) => void): Promise<ExecutedPhoneAction>;
+    }>, signal: AbortSignal, onApprovalRequired?: (request: PhoneApprovalRequest) => void, onProgress?: (phase: PhoneActionExecutionPhase) => void): Promise<ExecutedPhoneAction>;
 }
 //# sourceMappingURL=executor.d.ts.map

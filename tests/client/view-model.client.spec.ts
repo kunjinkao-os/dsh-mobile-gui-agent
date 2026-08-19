@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { PhoneAction, PhoneRunStep, PhoneUIElement } from '../../src/core/client.ts'
-import { describePhoneAction, phoneActionOverlay } from '../../src/client/view-model.ts'
+import type { PhoneAction, PhoneRunStep, PhoneRunView, PhoneUIElement } from '../../src/core/client.ts'
+import { describePhoneAction, phoneActionOverlay, preferPhoneRunView } from '../../src/client/view-model.ts'
 
 const element: PhoneUIElement = {
   id: 7,
@@ -45,5 +45,19 @@ describe('Phone Agent view model', () => {
     expect(phoneActionOverlay(undefined, [element], 400, 800)).toBeUndefined()
     expect(phoneActionOverlay(step({ type: 'tap_element', observationId: 'o1' as never, elementId: 99 }), [element], 400, 800)).toBeUndefined()
     expect(phoneActionOverlay(step({ type: 'home' }), [element], 400, 800)).toBeUndefined()
+  })
+
+  it('rejects late run snapshots that would remove newer steps', () => {
+    const current = { id: 'run-1', startedAt: 1, updatedAt: 4, stepCount: 2, steps: [{}, {}] } as PhoneRunView
+    const late = { id: 'run-1', startedAt: 1, updatedAt: 3, stepCount: 1, steps: [{}] } as PhoneRunView
+    expect(preferPhoneRunView(current, late)).toBe(current)
+  })
+
+  it('accepts a newer run and a newer phase snapshot with the same timestamp', () => {
+    const current = { id: 'run-1', startedAt: 1, updatedAt: 4, stepCount: 1, steps: [{}] } as PhoneRunView
+    const phase = { ...current, activity: 'stabilizing' } as PhoneRunView
+    const replacement = { id: 'run-2', startedAt: 5, updatedAt: 5, stepCount: 0, steps: [] } as PhoneRunView
+    expect(preferPhoneRunView(current, phase)).toBe(phase)
+    expect(preferPhoneRunView(current, replacement)).toBe(replacement)
   })
 })

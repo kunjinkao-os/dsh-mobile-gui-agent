@@ -224,7 +224,15 @@ describe('Phone Agent through the existing Agent loop', () => {
     expect(eventTypes.filter(type => type === 'phone/action/completed')).toHaveLength(2)
     expect(eventTypes).toContain('phone/task/completed')
     expect(eventTypes).not.toContain('phone/action/failed')
-    expect(ctx.phoneRuns.getView(agent)?.status).toBe('completed')
+    const terminal = ctx.phoneRuns.getView(agent)
+    expect(terminal).toMatchObject({
+      status: 'completed',
+      activity: 'finished',
+      traceStartStep: 1,
+      traceTruncated: false,
+    })
+    expect(terminal?.pendingStep).toBeUndefined()
+    expect(terminal?.steps.every(step => step.completedAt >= step.startedAt)).toBe(true)
   })
 
   it('opens Settings and reaches Wi-Fi through fresh semantic observations', async () => {

@@ -33,6 +33,9 @@ export interface ExecutedPhoneAction {
   readonly target?: PhoneUIElement
 }
 
+/** Runtime progress exposed while one action is still unsettled. */
+export type PhoneActionExecutionPhase = 'executing' | 'awaiting_approval' | 'stabilizing'
+
 /** Executes one approved Phone action against one device handle. */
 export class PhoneActionExecutor {
   /**
@@ -52,7 +55,8 @@ export class PhoneActionExecutor {
    * @param before - Fresh pre-action state.
    * @param action - Strict non-terminal action.
    * @param signal - Run and tool cancellation.
-   * @param onApprovalRequired - Optional live-event callback before the shared approval request opens.
+   * @param onApprovalRequired - Optional callback before the shared approval request opens.
+   * @param onProgress - Optional callback publishing execution progress.
    * @returns Execution, stabilization, verification, and recoverable error facts.
    */
   async execute(
@@ -62,6 +66,7 @@ export class PhoneActionExecutor {
     action: Exclude<PhoneAction, { readonly type: 'finish' }>,
     signal: AbortSignal,
     onApprovalRequired?: (request: PhoneApprovalRequest) => void,
+    onProgress?: (phase: PhoneActionExecutionPhase) => void,
   ): Promise<ExecutedPhoneAction> {
     let operationSignal = signal
     const target = action.type === 'tap_element'
@@ -81,8 +86,10 @@ export class PhoneActionExecutor {
       const approvalRequired = request !== undefined
         && (this.config.approvalEnabled || action.type === 'setup_unicode_input')
       if (approvalRequired) {
+        onProgress?.('awaiting_approval')
         onApprovalRequired?.(request)
         await requirePhoneApproval(this.ctx, agent, request, signal)
+        onProgress?.('executing')
       }
       operationSignal = AbortSignal.any([signal, AbortSignal.timeout(this.config.actionTimeoutMs)])
       await executeDeviceAction(device, action, target, operationSignal)
@@ -99,6 +106,7 @@ export class PhoneActionExecutor {
     }
     let stability: StableScreenResult | undefined
     try {
+      onProgress?.('stabilizing')
       stability = await device.waitForStableScreen({
         pollMs: this.config.stablePollMs,
         stableSamples: this.config.stableSamples,

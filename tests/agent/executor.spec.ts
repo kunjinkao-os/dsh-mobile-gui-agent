@@ -182,6 +182,7 @@ describe('PhoneActionExecutor', () => {
     const ctx = new Context()
     ctx.provide('approval', { request: () => Promise.resolve('allowed-once') } as never)
     const notice = vi.fn<(request: PhoneApprovalRequest) => void>()
+    const progress = vi.fn()
     const executor = new PhoneActionExecutor(ctx, resolveConfig({ approvalEnabled: true }))
     const result = await executor.execute(
       {} as Agent,
@@ -190,9 +191,15 @@ describe('PhoneActionExecutor', () => {
       { type: 'tap_element', observationId: PhoneObservationId('visible'), elementId: 3 },
       new AbortController().signal,
       notice,
+      progress,
     )
     expect(notice).toHaveBeenCalledOnce()
     expect(notice.mock.calls[0]?.[0].reason).toContain('send')
+    expect(progress.mock.calls.map(call => call[0])).toEqual([
+      'awaiting_approval',
+      'executing',
+      'stabilizing',
+    ])
     expect(result.executed).toBe(true)
   })
 })

@@ -8,7 +8,7 @@ import type { PhoneDeviceId, PhoneDeviceInfo } from '../core/client.ts'
 import type { PhoneRunView } from '../core/client.ts'
 import type { PhoneScreenshotResponse } from '../remote/types.ts'
 import type { PhoneViewActions } from './types.ts'
-import { describePhoneAction, phoneActionOverlay } from './view-model.ts'
+import { describePhoneAction, phoneActionOverlay, preferPhoneRunView } from './view-model.ts'
 import css from './PhoneAgentView.module.css'
 
 const SCREEN_REFRESH_MS = 1_200
@@ -22,6 +22,11 @@ export type PhoneAgentViewProps = ConvViewProps & PhoneAgentPanelProps
 
 function deviceLabel(device: PhoneDeviceInfo): string {
   return device.model === undefined ? device.id : `${device.model} · ${device.id}`
+}
+
+function durationText(startedAt: number, completedAt = Date.now()): string {
+  const duration = Math.max(0, completedAt - startedAt)
+  return duration < 1_000 ? `${duration} ms` : `${(duration / 1_000).toFixed(1)} s`
 }
 
 /**
@@ -41,6 +46,7 @@ export function PhoneAgentView({
   const [capture, setCapture] = useState<PhoneScreenshotResponse | undefined>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | undefined>()
+  const [pollError, setPollError] = useState<string | undefined>()
 
   const settle = useCallback(<T,>(result: Awaited<ReturnType<() => Promise<import('@deepseek-ai/dsh-typert-protocol').RemoteResult<T>>>>): T | undefined => {
     if (!result.ok) {
@@ -79,19 +85,31 @@ export function PhoneAgentView({
   }, [persistState, run, selectedId, task])
   useEffect(() => {
     let active = true
+    let timer: number | undefined
     const poll = async (): Promise<void> => {
-      const result = await getView()
-      if (active && result.ok && result.value !== undefined) {
-        const value = result.value
-        setRun(value)
-        setTask(current => current === '' ? value.task : current)
+      try {
+        const result = await getView()
+        if (!active) return
+        if (result.ok) {
+          if (result.value !== undefined) {
+            const value = result.value
+            setRun(current => preferPhoneRunView(current, value))
+            setTask(current => current === '' ? value.task : current)
+          }
+          setPollError(undefined)
+        } else {
+          setPollError(`${result.error.code}: ${result.error.message}`)
+        }
+      } catch (reason: unknown) {
+        if (active) setPollError(reason instanceof Error ? reason.message : String(reason))
+      } finally {
+        if (active) timer = window.setTimeout(() => { void poll() }, RUN_REFRESH_MS)
       }
     }
     void poll()
-    const timer = window.setInterval(() => { void poll() }, RUN_REFRESH_MS)
     return () => {
       active = false
-      window.clearInterval(timer)
+      if (timer !== undefined) window.clearTimeout(timer)
     }
   }, [getView])
   useEffect(() => {
@@ -118,7 +136,7 @@ export function PhoneAgentView({
     setBusy(true)
     try {
       const value = settle(await operation())
-      if (value !== undefined) setRun(value)
+      if (value !== undefined) setRun(current => preferPhoneRunView(current, value))
     } finally { setBusy(false) }
   }
 
@@ -149,6 +167,13 @@ export function PhoneAgentView({
   const selected = devices.find(device => device.id === selectedId)
   const running = run !== undefined && ['starting', 'running', 'pausing', 'stopping'].includes(run.status)
   const canStart = selected?.status === 'device' && !running && run?.status !== 'paused'
+  const runActivity = run?.activity ?? (run?.status === 'starting'
+    ? 'starting'
+    : run?.status === 'paused'
+      ? 'paused'
+      : run?.status === 'stopping'
+        ? 'stopping'
+        : run !== undefined && ['completed', 'failed', 'stopped'].includes(run.status) ? 'finished' : 'thinking')
   const lastStep = run?.steps.at(-1)
   const overlay = useMemo(() => phoneActionOverlay(
     lastStep,
@@ -168,9 +193,28 @@ export function PhoneAgentView({
       </div>
     )
   const stepsContent = run === undefined || run.steps.length === 0
-    ? <div className={css.emptySteps}>{t('steps.empty')}</div>
+    ? run?.pendingStep === undefined
+      ? <div className={css.emptySteps}>{t('steps.empty')}</div>
+      : (
+        <ol className={css.steps}>
+          <li className={`${css.step} ${css.pendingStep}`}>
+            <div className={css.stepTitle}>
+              <strong>{run.pendingStep.step}.</strong> {describePhoneAction(run.pendingStep.action)}
+            </div>
+            <div className={css.pending}>{t(`activity.${run.pendingStep.phase}`)}</div>
+          </li>
+        </ol>
+      )
     : (
       <ol className={css.steps}>
+        {run.pendingStep !== undefined && (
+          <li className={`${css.step} ${css.pendingStep}`}>
+            <div className={css.stepTitle}>
+              <strong>{run.pendingStep.step}.</strong> {describePhoneAction(run.pendingStep.action)}
+            </div>
+            <div className={css.pending}>{t(`activity.${run.pendingStep.phase}`)}</div>
+          </li>
+        )}
         {[...run.steps].reverse().map(step => (
           <li key={step.result.actionId} className={css.step}>
             <div className={css.stepTitle}>
@@ -185,6 +229,37 @@ export function PhoneAgentView({
               && <div className={css.evidence}>{step.result.verification.evidence.join(' · ')}</div>}
             {step.result.error !== undefined
               && <div className={css.error}>{step.result.error.code}: {step.result.error.message}</div>}
+            <details className={css.stepDetails}>
+              <summary>{t('steps.details')}</summary>
+              <dl className={css.detailGrid}>
+                <dt>{t('steps.executed')}</dt>
+                <dd>{step.result.executed === undefined
+                  ? t('steps.unknown')
+                  : step.result.executed ? t('common.yes') : t('common.no')}</dd>
+                <dt>{t('steps.duration')}</dt>
+                <dd>{durationText(step.startedAt ?? step.timestamp, step.completedAt ?? step.timestamp)}</dd>
+                {step.result.stability !== undefined && <>
+                  <dt>{t('steps.stability')}</dt>
+                  <dd>
+                    {step.result.stability.stable ? t('steps.stable') : t('steps.unstable')}
+                    {' · '}{step.result.stability.samples} {t('steps.samples')}
+                    {' · '}{step.result.stability.difference.toFixed(4)}
+                  </dd>
+                </>}
+                <dt>{t('steps.stuck')}</dt>
+                <dd>{step.result.stuck?.stuck === true
+                  ? [step.result.stuck.reason, step.result.stuck.recovery].filter(Boolean).join(' · ')
+                  : t('common.no')}</dd>
+                {step.result.observation !== undefined && <>
+                  <dt>{t('steps.foreground')}</dt>
+                  <dd>{[step.result.observation.foregroundPackage, step.result.observation.activity]
+                    .filter(Boolean).join(' · ') || t('steps.unknown')}</dd>
+                  <dt>{t('steps.screen')}</dt>
+                  <dd>{step.result.observation.width} × {step.result.observation.height}
+                    {' · '}{step.result.observation.orientation}</dd>
+                </>}
+              </dl>
+            </details>
           </li>
         ))}
       </ol>
@@ -242,13 +317,18 @@ export function PhoneAgentView({
           </div>
           <p className={css.approval}>{t('approval.shared')}</p>
           {error !== undefined && <div role="alert" className={css.error}>{error}</div>}
+          {pollError !== undefined && <div role="alert" className={css.error}>{pollError}</div>}
           {run?.message !== undefined && <div className={css.message}>{run.message}</div>}
         </div>
 
         <div className={css.stepsPanel}>
           <div className={css.stepsHeading}>
-            <span>{t('steps.title')}</span>
-            {run !== undefined && <span className={css.runStatus}>{run.status} · {run.stepCount}</span>}
+            <span>
+              {t('steps.title')}
+              {run?.traceTruncated === true
+                && <small className={css.traceRange}> {t('steps.showing')} {run.traceStartStep ?? 1}-{run.stepCount}</small>}
+            </span>
+            {run !== undefined && <span className={css.runStatus}>{t(`activity.${runActivity}`)} · {run.stepCount}</span>}
           </div>
           {stepsContent}
         </div>

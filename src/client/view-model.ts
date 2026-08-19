@@ -1,6 +1,6 @@
 /** Pure Phone view presentation helpers. */
 
-import type { PhoneAction, PhoneBounds, PhoneRunStep, PhoneUIElement } from '../core/client.ts'
+import type { PhoneAction, PhoneBounds, PhoneRunStep, PhoneRunView, PhoneUIElement } from '../core/client.ts'
 
 /** Percentage rectangle displayed over the rendered screenshot. */
 export interface PhoneOverlay {
@@ -12,6 +12,18 @@ export interface PhoneOverlay {
   readonly width: number
   /** Height percentage. */
   readonly height: number
+}
+
+/** Keep a newer run snapshot from being overwritten by a late polling response. */
+export function preferPhoneRunView(
+  current: PhoneRunView | undefined,
+  incoming: PhoneRunView,
+): PhoneRunView {
+  if (current === undefined) return incoming
+  if (current.id !== incoming.id) return incoming.startedAt >= current.startedAt ? incoming : current
+  if (incoming.updatedAt !== current.updatedAt) return incoming.updatedAt > current.updatedAt ? incoming : current
+  if (incoming.stepCount !== current.stepCount) return incoming.stepCount > current.stepCount ? incoming : current
+  return incoming.steps.length >= current.steps.length ? incoming : current
 }
 
 /**

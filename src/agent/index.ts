@@ -24,6 +24,7 @@ import type {
   PhoneObservation,
   PhoneRunExecution,
   PhoneRunId as PhoneRunIdType,
+  PhonePendingStep,
   PhoneRunStatus,
   PhoneRunStep,
   PhoneRunView,
@@ -121,6 +122,7 @@ interface PhoneRun {
   stepCount: number
   consecutiveFailures: number
   steps: PhoneRunStep[]
+  pendingStep?: PhonePendingStep
   lastObservation?: PhoneObservation
   message?: string
   queue: Promise<void>
@@ -380,6 +382,7 @@ export class PhoneAgentService extends PhoneRunService {
     const message = 'Agent turn ended before the Phone task called finish'
     run.abort.abort(new Error(message))
     run.status = 'stopped'
+    delete run.pendingStep
     run.message = message
     run.updatedAt = Date.now()
     this.appendTerminal(run, false)
@@ -402,12 +405,23 @@ export class PhoneAgentService extends PhoneRunService {
     if (run.stepCount >= this.config.maxSteps) {
       return this.limitResult(run, action, execution, `Phone action limit ${this.config.maxSteps} reached`)
     }
-    const signal = this.runSignal(run, execution.signal)
-    const before = await run.device.getState(signal)
+    const startedAt = Date.now()
     const actionId = PhoneActionId(randomUUID())
+    run.pendingStep = { step: run.stepCount + 1, actionId, action, phase: 'observing', startedAt }
+    run.updatedAt = Date.now()
+    const signal = this.runSignal(run, execution.signal)
+    let before: PhoneCapture
+    try {
+      before = await run.device.getState(signal)
+    } catch (error: unknown) {
+      delete run.pendingStep
+      run.updatedAt = Date.now()
+      throw error
+    }
+    this.updatePendingPhase(run, 'executing')
     const viewBefore = this.view(run)
     this.ctx.emit('phone/action/started', { agent: run.agent, run: viewBefore, actionId, action })
-    if (action.type === 'finish') return this.finish(run, actionId, action, before, execution)
+    if (action.type === 'finish') return this.finish(run, actionId, action, before, execution, startedAt)
 
     let executableAction: Exclude<PhoneAction, { readonly type: 'finish' }> = action
     if (action.type === 'tap_element') {
@@ -419,6 +433,7 @@ export class PhoneAgentService extends PhoneRunService {
           action,
           before,
           revalidated.error,
+          startedAt,
         )
       }
       executableAction = revalidated.action
@@ -432,7 +447,8 @@ export class PhoneAgentService extends PhoneRunService {
         reason: request.reason,
         impact: request.impact,
       })
-    })
+    }, phase => { this.updatePendingPhase(run, phase) })
+    this.updatePendingPhase(run, 'verifying')
     const prepared = await this.prepareObservation(run, executed.after, signal)
     const stuck = run.stuck.record({
       action,
@@ -451,7 +467,7 @@ export class PhoneAgentService extends PhoneRunService {
       stuck,
       observation: prepared.observation,
     }
-    this.settleStep(run, result)
+    this.settleStep(run, result, startedAt)
     const text = serializePhoneActionResult(result, prepared.text)
     if (run.consecutiveFailures >= this.config.maxConsecutiveFailures) {
       run.status = 'failed'
@@ -470,7 +486,9 @@ export class PhoneAgentService extends PhoneRunService {
     action: Extract<PhoneAction, { readonly type: 'finish' }>,
     before: PhoneCapture,
     execution: PhoneRunExecution,
+    startedAt: number,
   ): Promise<PhoneToolActionResult> {
+    this.updatePendingPhase(run, 'verifying')
     const prepared = await this.prepareObservation(run, before, this.runSignal(run, execution.signal))
     const verification = verifyPhoneAction(before.observation, action, prepared.observation)
     const result: PhoneActionResult = {
@@ -481,7 +499,7 @@ export class PhoneAgentService extends PhoneRunService {
       stuck: { stuck: false },
       observation: prepared.observation,
     }
-    this.settleStep(run, result)
+    this.settleStep(run, result, startedAt)
     run.status = action.success ? 'completed' : 'failed'
     run.message = action.message
     run.updatedAt = Date.now()
@@ -497,7 +515,9 @@ export class PhoneAgentService extends PhoneRunService {
     action: PhoneAction,
     capture: PhoneCapture,
     error: PhoneActionError,
+    startedAt: number,
   ): Promise<PhoneToolActionResult> {
+    this.updatePendingPhase(run, 'verifying')
     const prepared = await this.prepareObservation(run, capture, run.abort.signal)
     const stuck = run.stuck.record({
       action,
@@ -515,7 +535,7 @@ export class PhoneAgentService extends PhoneRunService {
       stuck,
       observation: prepared.observation,
     }
-    this.settleStep(run, result)
+    this.settleStep(run, result, startedAt)
     return { ...result, text: serializePhoneActionResult(result, prepared.text) }
   }
 
@@ -525,6 +545,7 @@ export class PhoneAgentService extends PhoneRunService {
     execution: PhoneRunExecution,
     message: string,
   ): Promise<PhoneToolActionResult> {
+    const startedAt = Date.now()
     const capture = await run.device.getState(this.runSignal(run, execution.signal))
     const result = await this.rejectedAction(
       run,
@@ -532,6 +553,7 @@ export class PhoneAgentService extends PhoneRunService {
       action,
       capture,
       { code: 'PHONE_RUN_LIMIT_REACHED', message },
+      startedAt,
     )
     run.status = 'failed'
     run.message = message
@@ -542,12 +564,21 @@ export class PhoneAgentService extends PhoneRunService {
     return result
   }
 
-  private settleStep(run: PhoneRun, result: PhoneActionResult): void {
+  private settleStep(run: PhoneRun, result: PhoneActionResult, startedAt: number): void {
     run.stepCount++
     run.consecutiveFailures = result.verification.success ? 0 : run.consecutiveFailures + 1
     run.lastObservation = result.observation
-    run.updatedAt = Date.now()
-    const step: PhoneRunStep = { step: run.stepCount, action: result.action, result, timestamp: run.updatedAt }
+    const completedAt = Date.now()
+    run.updatedAt = completedAt
+    delete run.pendingStep
+    const step: PhoneRunStep = {
+      step: run.stepCount,
+      action: result.action,
+      result,
+      timestamp: completedAt,
+      startedAt,
+      completedAt,
+    }
     run.steps.push(step)
     if (run.steps.length > this.config.maxTraceSteps) run.steps.splice(0, run.steps.length - this.config.maxTraceSteps)
     const view = this.view(run)
@@ -614,6 +645,7 @@ export class PhoneAgentService extends PhoneRunService {
   ): Promise<PhoneRunView> {
     if (run.finalized) return this.view(run)
     run.status = 'stopping'
+    delete run.pendingStep
     run.message = message
     run.updatedAt = Date.now()
     run.agent.cancel({ kind: cause })
@@ -702,6 +734,12 @@ export class PhoneAgentService extends PhoneRunService {
     return AbortSignal.any([run.abort.signal, signal])
   }
 
+  private updatePendingPhase(run: PhoneRun, phase: PhonePendingStep['phase']): void {
+    if (run.pendingStep === undefined) return
+    run.pendingStep = { ...run.pendingStep, phase }
+    run.updatedAt = Date.now()
+  }
+
   private enqueue<T>(run: PhoneRun, operation: () => Promise<T>): Promise<T> {
     const previous = run.queue
     let release: () => void = () => {}
@@ -710,19 +748,37 @@ export class PhoneAgentService extends PhoneRunService {
   }
 
   private view(run: PhoneRun): PhoneRunView {
+    const traceStartStep = run.steps[0]?.step ?? run.stepCount + 1
     return {
       id: run.id,
       deviceId: run.device.id,
       task: run.task,
       status: run.status,
+      activity: run.pendingStep?.phase ?? runActivity(run.status),
       stepCount: run.stepCount,
       consecutiveFailures: run.consecutiveFailures,
       startedAt: run.startedAt,
       updatedAt: run.updatedAt,
       ...(run.lastObservation === undefined ? {} : { observation: run.lastObservation }),
       steps: [...run.steps],
+      traceStartStep,
+      traceTruncated: traceStartStep > 1,
+      ...(run.pendingStep === undefined ? {} : { pendingStep: run.pendingStep }),
       ...(run.message === undefined ? {} : { message: run.message }),
     }
+  }
+}
+
+function runActivity(status: PhoneRunStatus): Exclude<PhoneRunView['activity'], undefined> {
+  switch (status) {
+    case 'starting': return 'starting'
+    case 'running': return 'thinking'
+    case 'pausing': return 'thinking'
+    case 'paused': return 'paused'
+    case 'stopping': return 'stopping'
+    case 'completed':
+    case 'failed':
+    case 'stopped': return 'finished'
   }
 }
 

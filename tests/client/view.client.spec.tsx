@@ -86,14 +86,29 @@ describe('Phone Agent view', () => {
       consecutiveFailures: 0,
       startedAt: 1,
       updatedAt: 2,
+      activity: 'thinking',
+      traceStartStep: 1,
+      traceTruncated: false,
       steps: [{
         step: 1,
         action: { type: 'wait', ms: 500 },
         result: {
           actionId: 'action-1',
+          executed: true,
           verification: { success: true, changed: true, evidence: ['Wi-Fi 页面已出现'] },
+          stability: { stable: true, timedOut: false, samples: 3, difference: 0.001 },
+          stuck: { stuck: false },
+          observation: {
+            foregroundPackage: 'com.android.settings',
+            activity: '.Settings$WifiSettingsActivity',
+            width: 1080,
+            height: 2400,
+            orientation: 'portrait',
+          },
         },
         timestamp: 2,
+        startedAt: 1,
+        completedAt: 2,
       }],
     } as PhoneRunView
     fixture.value.getView = vi.fn()
@@ -110,5 +125,42 @@ describe('Phone Agent view', () => {
     render(<PhoneAgentView {...fixture.value} />)
     expect((screen.getByLabelText('task.label') as HTMLTextAreaElement).value).toBe(run.task)
     expect(screen.getByText('Wi-Fi 页面已出现')).toBeTruthy()
+    fireEvent.click(screen.getByText('steps.details'))
+    expect(screen.getByText(/com.android.settings/)).toBeTruthy()
+    expect(screen.getByText(/3 steps.samples/)).toBeTruthy()
+  })
+
+  it('shows an unsettled action and its current runtime phase', async () => {
+    const fixture = props()
+    fixture.value.getView = vi.fn().mockResolvedValue({
+      ok: true as const,
+      value: {
+        id: 'run-pending',
+        deviceId: DEVICE_ID,
+        task: '发送消息',
+        status: 'running',
+        activity: 'awaiting_approval',
+        stepCount: 0,
+        consecutiveFailures: 0,
+        startedAt: 1,
+        updatedAt: 2,
+        steps: [],
+        traceStartStep: 1,
+        traceTruncated: false,
+        pendingStep: {
+          step: 1,
+          actionId: 'action-pending',
+          action: { type: 'tap', x: 10, y: 20 },
+          phase: 'awaiting_approval',
+          startedAt: 2,
+        },
+      } as PhoneRunView,
+    })
+
+    render(<PhoneAgentView {...fixture.value} />)
+    await waitFor(() => {
+      expect(screen.getByText('activity.awaiting_approval')).toBeTruthy()
+      expect(screen.getByText(/tap \(10, 20\)/)).toBeTruthy()
+    })
   })
 })
