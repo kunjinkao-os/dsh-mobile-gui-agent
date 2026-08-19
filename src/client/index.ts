@@ -9,7 +9,7 @@ import phoneAgentRemote from '../../generated/typert.remote-client.js'
 import { MobileLauncher } from './MobileLauncher.tsx'
 import { PhoneAgentView } from './PhoneAgentView.tsx'
 import { en, zh, type PhoneAgentKey } from './locales.ts'
-import type { PhoneViewActions } from './types.ts'
+import type { PhoneViewActions, PhoneViewSessionState } from './types.ts'
 
 export { PhoneAgentView } from './PhoneAgentView.tsx'
 export type { PhoneAgentPanelProps, PhoneAgentViewProps } from './PhoneAgentView.tsx'
@@ -44,7 +44,10 @@ export async function apply(ctx: ClientContext): Promise<() => Promise<void>> {
   }
   const disposeLocale = ctx.locale.register(NS, { zh, en })
   const t = ctx.locale.bind(NS)
+  const sessionStates = new Map<SessionId, PhoneViewSessionState>()
   const bindActions = (sessionId: SessionId): PhoneViewActions => ({
+    restoreState: () => sessionStates.get(sessionId),
+    persistState: state => { sessionStates.set(sessionId, state) },
     getView: () => phoneAgent.getView(sessionId),
     listDevices: () => phoneAgent.listDevices(),
     connect: address => phoneAgent.connect(address),
@@ -70,6 +73,7 @@ export async function apply(ctx: ClientContext): Promise<() => Promise<void>> {
     inject: bindActions,
   }, MobileLauncher))
   return async () => {
+    sessionStates.clear()
     disposeLauncher()
     disposeView()
     disposeLocale()

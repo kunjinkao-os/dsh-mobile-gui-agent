@@ -42,6 +42,5 @@ export declare class PhoneActionExecutor {
     execute(agent: Agent, device: PhoneDevice, before: PhoneCapture, action: Exclude<PhoneAction, {
         readonly type: 'finish';
     }>, signal: AbortSignal, onApprovalRequired?: (request: PhoneApprovalRequest) => void): Promise<ExecutedPhoneAction>;
-    private rejected;
 }
 //# sourceMappingURL=executor.d.ts.map

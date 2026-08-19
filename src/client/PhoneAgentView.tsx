@@ -30,13 +30,14 @@ function deviceLabel(device: PhoneDeviceInfo): string {
  * @returns Phone Agent tab content.
  */
 export function PhoneAgentView({
-  getView, listDevices, connect, screenshot, start, pause, resume, stop, t,
+  restoreState, persistState, getView, listDevices, connect, screenshot, start, pause, resume, stop, t,
 }: PhoneAgentPanelProps) {
-  const [run, setRun] = useState<PhoneRunView | undefined>()
+  const restored = useMemo(restoreState, [restoreState])
+  const [run, setRun] = useState<PhoneRunView | undefined>(restored?.run)
   const [devices, setDevices] = useState<readonly PhoneDeviceInfo[]>([])
-  const [selectedId, setSelectedId] = useState<PhoneDeviceId | undefined>(run?.deviceId)
+  const [selectedId, setSelectedId] = useState<PhoneDeviceId | undefined>(restored?.selectedId ?? restored?.run?.deviceId)
   const [address, setAddress] = useState('')
-  const [task, setTask] = useState('')
+  const [task, setTask] = useState(restored?.task ?? restored?.run?.task ?? '')
   const [capture, setCapture] = useState<PhoneScreenshotResponse | undefined>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | undefined>()
@@ -70,10 +71,21 @@ export function PhoneAgentView({
 
   useEffect(() => { void refreshDevices() }, [refreshDevices])
   useEffect(() => {
+    persistState({
+      ...(run === undefined ? {} : { run }),
+      ...(selectedId === undefined ? {} : { selectedId }),
+      task,
+    })
+  }, [persistState, run, selectedId, task])
+  useEffect(() => {
     let active = true
     const poll = async (): Promise<void> => {
       const result = await getView()
-      if (active && result.ok) setRun(result.value)
+      if (active && result.ok && result.value !== undefined) {
+        const value = result.value
+        setRun(value)
+        setTask(current => current === '' ? value.task : current)
+      }
     }
     void poll()
     const timer = window.setInterval(() => { void poll() }, RUN_REFRESH_MS)
@@ -135,7 +147,7 @@ export function PhoneAgentView({
   }
 
   const selected = devices.find(device => device.id === selectedId)
-  const running = run !== null && run !== undefined && ['starting', 'running', 'pausing', 'stopping'].includes(run.status)
+  const running = run !== undefined && ['starting', 'running', 'pausing', 'stopping'].includes(run.status)
   const canStart = selected?.status === 'device' && !running && run?.status !== 'paused'
   const lastStep = run?.steps.at(-1)
   const overlay = useMemo(() => phoneActionOverlay(
@@ -155,7 +167,7 @@ export function PhoneAgentView({
         {lastStep !== undefined && <span className={css.actionBadge}>{describePhoneAction(lastStep.action)}</span>}
       </div>
     )
-  const stepsContent = run === null || run === undefined || run.steps.length === 0
+  const stepsContent = run === undefined || run.steps.length === 0
     ? <div className={css.emptySteps}>{t('steps.empty')}</div>
     : (
       <ol className={css.steps}>
@@ -226,7 +238,7 @@ export function PhoneAgentView({
             <Button variant="primary" disabled={!canStart || busy} onClick={() => { void begin() }}>{t('action.start')}</Button>
             <Button variant="outline" disabled={!running || busy} onClick={() => { void execute(pause) }}>{t('action.pause')}</Button>
             <Button variant="outline" disabled={run?.status !== 'paused' || busy} onClick={() => { void execute(resume) }}>{t('action.resume')}</Button>
-            <Button variant="ghost" disabled={run === null || run === undefined || ['completed', 'failed', 'stopped'].includes(run.status) || busy} onClick={() => { void execute(stop) }}>{t('action.stop')}</Button>
+            <Button variant="ghost" disabled={run === undefined || ['completed', 'failed', 'stopped'].includes(run.status) || busy} onClick={() => { void execute(stop) }}>{t('action.stop')}</Button>
           </div>
           <p className={css.approval}>{t('approval.shared')}</p>
           {error !== undefined && <div role="alert" className={css.error}>{error}</div>}
@@ -236,7 +248,7 @@ export function PhoneAgentView({
         <div className={css.stepsPanel}>
           <div className={css.stepsHeading}>
             <span>{t('steps.title')}</span>
-            {run !== null && run !== undefined && <span className={css.runStatus}>{run.status} · {run.stepCount}</span>}
+            {run !== undefined && <span className={css.runStatus}>{run.status} · {run.stepCount}</span>}
           </div>
           {stepsContent}
         </div>

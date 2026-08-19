@@ -1,6 +1,7 @@
 /** Compact model text for Phone observations and action outcomes. */
 
-import type { PhoneActionResult, PhoneObservation, PhoneUIElement, PhoneVisionObservation } from '../core/index.ts'
+import type { PhoneActionResult, PhoneObservation, PhoneVisionObservation } from '../core/index.ts'
+import { serializePhoneElement } from '../core/serialize.ts'
 
 /**
  * Serialize one observation without raw XML or repeated empty attributes.
@@ -21,7 +22,7 @@ export function serializePhoneObservation(
     `Foreground: ${observation.foregroundPackage ?? 'unknown'} ${observation.activity ?? ''}`.trim(),
     `Keyboard: ${observation.keyboardVisible === undefined ? 'unknown' : observation.keyboardVisible ? 'visible' : 'hidden'}; locked: ${observation.locked === undefined ? 'unknown' : String(observation.locked)}`,
     'Interactive UI:',
-    ...(observation.elements.length === 0 ? ['[no meaningful UI elements]'] : observation.elements.map(serializeElement)),
+    ...(observation.elements.length === 0 ? ['[no meaningful UI elements]'] : observation.elements.map(serializePhoneElement)),
   ]
   if (observation.hierarchyTruncated) lines.push('[hierarchy truncated]')
   if (vision !== undefined) {
@@ -52,22 +53,4 @@ export function serializePhoneActionResult(result: PhoneActionResult, observatio
   if (result.stuck.stuck) lines.push(`Stuck: ${result.stuck.reason}; try ${result.stuck.recovery}`)
   lines.push('', observationText)
   return lines.join('\n')
-}
-
-/** Serialize one compact UI row. */
-function serializeElement(element: PhoneUIElement): string {
-  const shortClass = element.className.slice(element.className.lastIndexOf('.') + 1) || 'Node'
-  const label = element.text ?? element.contentDescription ?? element.resourceId
-  const flags = [
-    element.clickable ? 'clickable' : undefined,
-    element.longClickable ? 'long-clickable' : undefined,
-    element.scrollable ? 'scrollable' : undefined,
-    element.editable ? 'editable' : undefined,
-    element.focused ? 'focused' : undefined,
-    element.enabled ? undefined : 'disabled',
-    element.checked === undefined ? undefined : `checked=${String(element.checked)}`,
-    element.selected ? 'selected' : undefined,
-  ].filter(value => value !== undefined)
-  return `[${element.id}] ${shortClass}${label === undefined ? '' : ` ${JSON.stringify(label)}`}`
-    + `${flags.length === 0 ? '' : ` ${flags.join(' ')}`} bounds=(${element.bounds.join(',')})`
 }

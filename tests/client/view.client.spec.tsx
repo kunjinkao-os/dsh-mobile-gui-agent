@@ -23,9 +23,12 @@ function props() {
     steps: [],
   } as PhoneRunView
   const start = vi.fn(() => Promise.resolve({ ok: true as const, value: run }))
+  let state: ReturnType<PhoneAgentViewProps['restoreState']>
   return {
     start,
     value: {
+      restoreState: () => state,
+      persistState: value => { state = value },
       useProjection: () => null,
       getView: () => Promise.resolve({ ok: true as const, value: undefined }),
       listDevices: () => Promise.resolve({
@@ -70,5 +73,42 @@ describe('Phone Agent view', () => {
     await waitFor(() => {
       expect(fixture.start).toHaveBeenCalledWith(DEVICE_ID, '打开淘宝并搜索小米手机')
     })
+  })
+
+  it('restores the task and Agent steps after switching away and back', async () => {
+    const fixture = props()
+    const run = {
+      id: 'run-restored',
+      deviceId: DEVICE_ID,
+      task: '打开设置并进入 WLAN',
+      status: 'running',
+      stepCount: 1,
+      consecutiveFailures: 0,
+      startedAt: 1,
+      updatedAt: 2,
+      steps: [{
+        step: 1,
+        action: { type: 'wait', ms: 500 },
+        result: {
+          actionId: 'action-1',
+          verification: { success: true, changed: true, evidence: ['Wi-Fi 页面已出现'] },
+        },
+        timestamp: 2,
+      }],
+    } as PhoneRunView
+    fixture.value.getView = vi.fn()
+      .mockResolvedValueOnce({ ok: true as const, value: run })
+      .mockResolvedValue({ ok: true as const, value: undefined })
+
+    const first = render(<PhoneAgentView {...fixture.value} />)
+    await waitFor(() => {
+      expect((screen.getByLabelText('task.label') as HTMLTextAreaElement).value).toBe(run.task)
+      expect(screen.getByText('Wi-Fi 页面已出现')).toBeTruthy()
+    })
+    first.unmount()
+
+    render(<PhoneAgentView {...fixture.value} />)
+    expect((screen.getByLabelText('task.label') as HTMLTextAreaElement).value).toBe(run.task)
+    expect(screen.getByText('Wi-Fi 页面已出现')).toBeTruthy()
   })
 })

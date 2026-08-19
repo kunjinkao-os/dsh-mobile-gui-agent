@@ -5,8 +5,6 @@ export type PhoneErrorCode = 'PHONE_ADB_NOT_FOUND' | 'PHONE_ADB_FAILED' | 'PHONE
 export declare class PhoneError extends Error {
     /** Stable failure category. */
     readonly code: PhoneErrorCode;
-    /** Underlying failure when one exists. */
-    readonly cause: unknown;
     /**
      * Construct a Phone failure.
      * @param code - Stable failure category.

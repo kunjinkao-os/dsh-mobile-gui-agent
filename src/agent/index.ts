@@ -121,7 +121,6 @@ interface PhoneRun {
   stepCount: number
   consecutiveFailures: number
   steps: PhoneRunStep[]
-  lastCapture?: PhoneCapture
   lastObservation?: PhoneObservation
   message?: string
   queue: Promise<void>
@@ -137,10 +136,6 @@ interface PhoneRunScopeOptions {
 /** Runtime-only snapshot passed to the post-run safety scope. */
 interface PhoneTerminalScopeOptions {
   readonly run: PhoneRunView
-}
-
-function isPausing(run: PhoneRun): boolean {
-  return run.status === 'pausing'
 }
 
 /** Concrete active-run Provider layered over the existing Agent, Tool, Session, and approval plugins. */
@@ -258,9 +253,9 @@ export class PhoneAgentService extends PhoneRunService {
     this.devices.set(device.id, run)
     try {
       run.fiber = await agent.ctx.plugin(PhoneRunScopePlugin, { owner: this, run })
-      const capture = await device.getState(startupSignal(signal, run.abort.signal))
-      const observation = await this.prepareObservation(run, capture, startupSignal(signal, run.abort.signal))
-      run.lastCapture = capture
+      const operationSignal = startupSignal(signal, run.abort.signal)
+      const capture = await device.getState(operationSignal)
+      const observation = await this.prepareObservation(run, capture, operationSignal)
       run.lastObservation = observation.observation
       run.status = 'running'
       run.updatedAt = Date.now()
@@ -282,9 +277,9 @@ export class PhoneAgentService extends PhoneRunService {
   async observe(agent: Agent, signal: AbortSignal): Promise<PhoneToolObservation> {
     const run = this.requireRun(agent)
     this.assertRunning(run)
-    const capture = await run.device.getState(this.runSignal(run, signal))
-    const observation = await this.prepareObservation(run, capture, this.runSignal(run, signal))
-    run.lastCapture = capture
+    const operationSignal = this.runSignal(run, signal)
+    const capture = await run.device.getState(operationSignal)
+    const observation = await this.prepareObservation(run, capture, operationSignal)
     run.lastObservation = observation.observation
     run.updatedAt = Date.now()
     const view = this.view(run)
@@ -343,7 +338,7 @@ export class PhoneAgentService extends PhoneRunService {
     run.updatedAt = Date.now()
     await run.queue
     await agent.whenIdle()
-    if (isPausing(run)) {
+    if (run.status === 'pausing') {
       run.status = 'paused'
       run.updatedAt = Date.now()
     }
@@ -360,7 +355,6 @@ export class PhoneAgentService extends PhoneRunService {
     if (run.status !== 'paused') throw new PhoneError('PHONE_RUN_NOT_ACTIVE', `cannot resume run in ${run.status}`)
     const capture = await run.device.getState(run.abort.signal)
     const observation = await this.prepareObservation(run, capture, run.abort.signal)
-    run.lastCapture = capture
     run.lastObservation = observation.observation
     run.status = 'running'
     run.updatedAt = Date.now()
@@ -548,7 +542,7 @@ export class PhoneAgentService extends PhoneRunService {
     return result
   }
 
-  private settleStep(run: PhoneRun, result: PhoneActionResult): PhoneRunStep {
+  private settleStep(run: PhoneRun, result: PhoneActionResult): void {
     run.stepCount++
     run.consecutiveFailures = result.verification.success ? 0 : run.consecutiveFailures + 1
     run.lastObservation = result.observation
@@ -559,7 +553,6 @@ export class PhoneAgentService extends PhoneRunService {
     const view = this.view(run)
     const type = result.verification.success ? 'phone/action/completed' : 'phone/action/failed'
     this.ctx.emit(type, { agent: run.agent, run: view, step })
-    return step
   }
 
   private async prepareObservation(
@@ -627,9 +620,9 @@ export class PhoneAgentService extends PhoneRunService {
     run.abort.abort(new Error(message))
     await Promise.allSettled([run.queue, run.agent.whenIdle()])
     try {
-      const capture = await run.device.getState(AbortSignal.timeout(this.config.actionTimeoutMs))
-      const prepared = await this.prepareObservation(run, capture, AbortSignal.timeout(this.config.actionTimeoutMs))
-      run.lastCapture = capture
+      const finalSignal = AbortSignal.timeout(this.config.actionTimeoutMs)
+      const capture = await run.device.getState(finalSignal)
+      const prepared = await this.prepareObservation(run, capture, finalSignal)
       run.lastObservation = prepared.observation
     } catch (_boundedFinalObservationUnavailable) {
       // Stop remains authoritative even when a disconnected device cannot provide a final observation.

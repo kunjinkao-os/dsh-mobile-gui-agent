@@ -11,5 +11,5 @@ export type PhoneAgentViewProps = ConvViewProps & PhoneAgentPanelProps;
  * @param props - Session slot kit, bound Remote operations, and locale.
  * @returns Phone Agent tab content.
  */
-export declare function PhoneAgentView({ getView, listDevices, connect, screenshot, start, pause, resume, stop, t, }: PhoneAgentPanelProps): import("react").JSX.Element;
+export declare function PhoneAgentView({ restoreState, persistState, getView, listDevices, connect, screenshot, start, pause, resume, stop, t, }: PhoneAgentPanelProps): import("react").JSX.Element;
 //# sourceMappingURL=PhoneAgentView.d.ts.map

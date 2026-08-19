@@ -79,6 +79,8 @@ describe('Phone Agent client plugin', () => {
     expect(launcher.component).toBe(MobileLauncher)
 
     const actions = (launcher.inject as unknown as (sessionId: SessionId) => PhoneViewActions)(SESSION_ID)
+    actions.persistState({ task: '打开设置' })
+    expect(actions.restoreState()).toEqual({ task: '打开设置' })
     await actions.start(DEVICE_ID, '打开设置')
     expect(b.phoneAgent.start).toHaveBeenCalledWith(SESSION_ID, {
       deviceId: DEVICE_ID,

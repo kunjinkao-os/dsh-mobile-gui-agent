@@ -68,7 +68,13 @@ export class PhoneActionExecutor {
       ? before.observation.elements.find(element => element.id === action.elementId)
       : undefined
     if (action.type === 'tap_element' && target === undefined) {
-      return this.rejected(before, 'PHONE_ELEMENT_NOT_FOUND', `element ${action.elementId} is absent from the fresh observation`)
+      const message = `element ${action.elementId} is absent from the fresh observation`
+      return {
+        executed: false,
+        after: before,
+        verification: { success: false, changed: false, evidence: [message] },
+        error: { code: 'PHONE_ELEMENT_NOT_FOUND', message },
+      }
     }
     try {
       const request = classifyPhoneAction(action, before.observation)
@@ -129,14 +135,6 @@ export class PhoneActionExecutor {
     }
   }
 
-  private rejected(before: PhoneCapture, code: PhoneActionError['code'], message: string): ExecutedPhoneAction {
-    return {
-      executed: false,
-      after: before,
-      verification: { success: false, changed: false, evidence: [message] },
-      error: { code, message },
-    }
-  }
 }
 
 /** Dispatch one canonical action to exactly one device method. */

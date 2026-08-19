@@ -80,6 +80,8 @@ export class AdbPhoneDevice implements PhoneDevice {
     ])
     const foreground = parseForegroundState(`${windowState}\n${activityState}`)
     const foregroundPackage = foreground.packageName ?? inferForegroundPackage(hierarchy.elements)
+    const keyboardVisible = parseKeyboardVisible(`${inputMethod}\n${windowState}`)
+    const locked = parseLocked(policy)
     const observation: PhoneObservation = {
       id: PhoneObservationId(randomUUID()),
       deviceId: this.id,
@@ -93,8 +95,8 @@ export class AdbPhoneDevice implements PhoneDevice {
       screenshotSignature: screenshot.comparisonSignature,
       ...(foregroundPackage === undefined ? {} : { foregroundPackage }),
       ...(foreground.activity === undefined ? {} : { activity: foreground.activity }),
-      ...optionalBoolean('keyboardVisible', parseKeyboardVisible(`${inputMethod}\n${windowState}`)),
-      ...optionalBoolean('locked', parseLocked(policy)),
+      ...(keyboardVisible === undefined ? {} : { keyboardVisible }),
+      ...(locked === undefined ? {} : { locked }),
       elements: hierarchy.elements,
       uiSignature: hierarchy.signature,
       hierarchyTruncated: hierarchy.truncated,
@@ -429,12 +431,4 @@ function adbKeyboardUnavailableMessage(availability: Exclude<AdbKeyboardAvailabi
     ? 'not installed'
     : availability === 'not-enabled' ? 'not enabled' : 'not selected as the current input method'
   return `Unicode input is unavailable because ADB Keyboard (${ADB_KEYBOARD.component}) is ${prerequisite}`
-}
-
-/** Add an optional boolean without assigning an explicit undefined. */
-function optionalBoolean<Key extends 'keyboardVisible' | 'locked'>(
-  key: Key,
-  value: boolean | undefined,
-): { readonly [Property in Key]?: boolean } {
-  return value === undefined ? {} : { [key]: value } as { readonly [Property in Key]?: boolean }
 }

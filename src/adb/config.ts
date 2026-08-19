@@ -69,7 +69,7 @@ export function resolveConfig(config: Config): ResolvedConfig {
       throw new Error('phone-adb: unicodeImeApkPath must be an absolute path')
     }
   }
-  const positiveIntegers: readonly (keyof ResolvedConfig)[] = [
+  const positiveIntegers = [
     'commandTimeoutMs',
     'processGraceMs',
     'screenshotMaxBytes',
@@ -82,10 +82,10 @@ export function resolveConfig(config: Config): ResolvedConfig {
     'stablePollMs',
     'stableSamples',
     'stableTimeoutMs',
-  ]
+  ] as const
   for (const key of positiveIntegers) {
     const value = resolved[key]
-    if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) {
+    if (!Number.isSafeInteger(value) || value < 1) {
       throw new Error(`phone-adb: ${key} must be a positive safe integer`)
     }
   }

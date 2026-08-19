@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { XMLParser } from 'fast-xml-parser'
 import { PhoneError } from '../core/index.ts'
 import type { PhoneBounds, PhoneHierarchy, PhoneUIElement } from '../core/index.ts'
+import { serializePhoneElement } from '../core/serialize.ts'
 
 /** Pruning limits applied before hierarchy data reaches a model or trace. */
 export interface HierarchyLimits {
@@ -50,7 +51,7 @@ export function parseUiHierarchy(xml: string, limits: HierarchyLimits): PhoneHie
     if (record === undefined) return
     const element = toElement(record, retained.length + 1, limits.width, limits.height)
     if (element !== undefined) {
-      const lineBytes = Buffer.byteLength(serializeUiElement(element), 'utf8') + 1
+      const lineBytes = Buffer.byteLength(serializePhoneElement(element), 'utf8') + 1
       if (retained.length >= limits.maxElements || bytes + lineBytes > limits.maxSerializedBytes) {
         truncated = true
         return
@@ -90,7 +91,7 @@ export function extractHierarchyXml(output: string): string {
  * @returns One compact element per line.
  */
 export function serializeHierarchy(hierarchy: PhoneHierarchy): string {
-  const lines = hierarchy.elements.map(serializeUiElement)
+  const lines = hierarchy.elements.map(serializePhoneElement)
   if (hierarchy.truncated) lines.push('[hierarchy truncated]')
   return lines.length === 0 ? '[no meaningful UI elements]' : lines.join('\n')
 }
@@ -160,25 +161,6 @@ function parseBounds(value: string | undefined, width: number, height: number): 
   const right = Math.max(0, Math.min(width, rawRight))
   const bottom = Math.max(0, Math.min(height, rawBottom))
   return right > left && bottom > top ? [left, top, right, bottom] : undefined
-}
-
-/** Serialize one element without empty attributes. */
-function serializeUiElement(element: PhoneUIElement): string {
-  const shortClass = element.className.slice(element.className.lastIndexOf('.') + 1) || 'Node'
-  const label = element.text ?? element.contentDescription ?? element.resourceId
-  const flags = [
-    element.clickable ? 'clickable' : undefined,
-    element.longClickable ? 'long-clickable' : undefined,
-    element.scrollable ? 'scrollable' : undefined,
-    element.editable ? 'editable' : undefined,
-    element.focused ? 'focused' : undefined,
-    element.enabled ? undefined : 'disabled',
-    element.checked === undefined ? undefined : `checked=${String(element.checked)}`,
-    element.selected ? 'selected' : undefined,
-  ].filter(value => value !== undefined)
-  const [left, top, right, bottom] = element.bounds
-  return `[${element.id}] ${shortClass}${label === undefined ? '' : ` ${JSON.stringify(label)}`}`
-    + `${flags.length === 0 ? '' : ` ${flags.join(' ')}`} bounds=(${left},${top},${right},${bottom})`
 }
 
 /** Normalize a potentially plural parser field to a node list. */

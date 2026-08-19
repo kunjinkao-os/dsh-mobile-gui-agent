@@ -27,8 +27,6 @@ export type PhoneErrorCode =
 export class PhoneError extends Error {
   /** Stable failure category. */
   readonly code: PhoneErrorCode
-  /** Underlying failure when one exists. */
-  override readonly cause: unknown
 
   /**
    * Construct a Phone failure.
@@ -40,7 +38,6 @@ export class PhoneError extends Error {
     super(message, { cause })
     this.name = 'PhoneError'
     this.code = code
-    this.cause = cause
   }
 }
 
