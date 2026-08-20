@@ -1,6 +1,6 @@
 /** Android Phone Agent session view. */
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ConvViewProps } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
@@ -9,6 +9,11 @@ import type { PhoneRunView } from '../core/client.ts'
 import type { PhoneScreenshotResponse } from '../remote/types.ts'
 import type { PhoneViewActions } from './types.ts'
 import { describePhoneAction, phoneActionOverlay, preferPhoneRunView } from './view-model.ts'
+import {
+  buildSemanticAgentSteps,
+  semanticRunTitle,
+  type SemanticAgentStep,
+} from './semantic-steps.ts'
 import css from './PhoneAgentView.module.css'
 
 const SCREEN_REFRESH_MS = 1_200
@@ -24,9 +29,115 @@ function deviceLabel(device: PhoneDeviceInfo): string {
   return device.model === undefined ? device.id : `${device.model} · ${device.id}`
 }
 
+function stepIcon(step: SemanticAgentStep): string {
+  if (step.type === 'strategy_change') return '↳'
+  if (step.status === 'pending') return '●'
+  if (step.status === 'success') return '✓'
+  if (step.status === 'error') return '×'
+  if (step.status === 'warning') return '⚠'
+  return '○'
+}
+
 function durationText(startedAt: number, completedAt = Date.now()): string {
   const duration = Math.max(0, completedAt - startedAt)
   return duration < 1_000 ? `${duration} ms` : `${(duration / 1_000).toFixed(1)} s`
+}
+
+function TechnicalTrace({ step, t, expanded = false }: {
+  readonly step: SemanticAgentStep
+  readonly t: PhoneAgentPanelProps['t']
+  readonly expanded?: boolean
+}) {
+  const raw = step.rawSteps
+  if (raw.length === 0 && step.rawPendingStep === undefined) return null
+  return (
+    <details className={css.technicalDetails} open={expanded}>
+      <summary>{t('steps.technical')}</summary>
+      {[...raw, ...(step.rawPendingStep === undefined ? [] : [{
+        step: step.rawPendingStep.step,
+        action: step.rawPendingStep.action,
+        result: undefined,
+        timestamp: step.rawPendingStep.startedAt,
+      }])].map((entry, index) => {
+        const result = 'result' in entry ? entry.result : undefined
+        const context = 'context' in entry ? entry.context : undefined
+        const action = entry.action
+        const observationId = action.type === 'tap_element'
+          ? action.observationId
+          : context?.before.observationId
+        const elementId = action.type === 'tap_element' ? action.elementId : context?.target?.elementId
+        return (
+          <dl key={`${entry.step}-${index}`} className={css.technicalGrid}>
+            <dt>{t('steps.tool')}</dt><dd>{action.type}</dd>
+            {elementId !== undefined && <><dt>{t('steps.elementId')}</dt><dd>{elementId}</dd></>}
+            {observationId !== undefined && <><dt>{t('steps.observationId')}</dt><dd>{String(observationId)}</dd></>}
+            {context !== undefined && <>
+              <dt>{t('steps.before')}</dt>
+              <dd><code>{JSON.stringify(context.before)}</code></dd>
+            </>}
+            {result?.observation !== undefined && <>
+              <dt>{t('steps.after')}</dt>
+              <dd><code>{JSON.stringify({
+                observationId: result.observation.id,
+                foregroundPackage: result.observation.foregroundPackage,
+                activity: result.observation.activity,
+                uiSignature: result.observation.uiSignature,
+                screenshotSignature: result.observation.screenshotSignature,
+              })}</code></dd>
+            </>}
+            {result !== undefined && <>
+              <dt>{t('steps.executed')}</dt><dd>{result.executed ? t('common.yes') : t('common.no')}</dd>
+              <dt>{t('steps.duration')}</dt>
+              <dd>{durationText('startedAt' in entry && entry.startedAt !== undefined ? entry.startedAt : entry.timestamp, 'completedAt' in entry ? entry.completedAt ?? entry.timestamp : entry.timestamp)}</dd>
+              <dt>{t('steps.stuck')}</dt><dd><code>{JSON.stringify(result.stuck)}</code></dd>
+              {result.stability !== undefined && <><dt>{t('steps.stability')}</dt><dd><code>{JSON.stringify(result.stability)}</code></dd></>}
+              {result.error !== undefined && <><dt>{t('steps.result')}</dt><dd><code>{JSON.stringify(result.error)}</code></dd></>}
+            </>}
+            <dt>{t('steps.rawAction')}</dt><dd><code>{JSON.stringify(action)}</code></dd>
+            {result !== undefined && <>
+              <dt>{t('steps.rawVerification')}</dt><dd><code>{JSON.stringify(result.verification)}</code></dd>
+            </>}
+          </dl>
+        )
+      })}
+    </details>
+  )
+}
+
+function SemanticStepItem({ step, t }: { readonly step: SemanticAgentStep; readonly t: PhoneAgentPanelProps['t'] }) {
+  const facts = step.verification
+  return (
+    <li className={`${css.semanticStep} ${css[`step_${step.status}`] ?? ''}`} data-step-type={step.type}>
+      <span className={css.timelineIcon} aria-hidden="true">{stepIcon(step)}</span>
+      <details className={css.semanticDetails}>
+        <summary>
+          <span className={css.semanticTitle}>{step.title}</span>
+          <span className={css.semanticDescription}>{step.description}</span>
+        </summary>
+        <dl className={css.semanticGrid}>
+          {step.goal !== undefined && <><dt>{t('steps.goal')}</dt><dd>{step.goal}</dd></>}
+          {step.reason !== undefined && <><dt>{t('steps.reason')}</dt><dd>{step.reason}</dd></>}
+          {step.actionSummary !== undefined && <><dt>{t('steps.operation')}</dt><dd>{step.actionSummary}</dd></>}
+          {step.resultSummary !== undefined && <><dt>{t('steps.result')}</dt><dd>{step.resultSummary}</dd></>}
+          {step.judgment !== undefined && <><dt>{t('steps.judgment')}</dt><dd>{step.judgment}</dd></>}
+          {step.nextStep !== undefined && <><dt>{t('steps.next')}</dt><dd>{step.nextStep}</dd></>}
+          {facts !== undefined && <>
+            <dt>{t('steps.verification')}</dt>
+            <dd>
+              <span>{facts.summary}</span>
+              <ul className={css.verificationList}>
+                {facts.uiHierarchyChanged === true && <li>✓ {t('steps.uiHierarchyChanged')}</li>}
+                {facts.screenshotChanged === true && <li>✓ {t('steps.screenshotChanged')}</li>}
+                {facts.foregroundPackageChanged === true && <li>✓ {t('steps.foregroundChanged')}</li>}
+                {facts.activityChanged === true && <li>✓ {t('steps.activityChanged')}</li>}
+              </ul>
+            </dd>
+          </>}
+        </dl>
+        <TechnicalTrace step={step} t={t} />
+      </details>
+    </li>
+  )
 }
 
 /**
@@ -47,6 +158,7 @@ export function PhoneAgentView({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | undefined>()
   const [pollError, setPollError] = useState<string | undefined>()
+  const traceRef = useRef<HTMLDivElement>(null)
 
   const settle = useCallback(<T,>(result: Awaited<ReturnType<() => Promise<import('@deepseek-ai/dsh-typert-protocol').RemoteResult<T>>>>): T | undefined => {
     if (!result.ok) {
@@ -167,13 +279,15 @@ export function PhoneAgentView({
   const selected = devices.find(device => device.id === selectedId)
   const running = run !== undefined && ['starting', 'running', 'pausing', 'stopping'].includes(run.status)
   const canStart = selected?.status === 'device' && !running && run?.status !== 'paused'
-  const runActivity = run?.activity ?? (run?.status === 'starting'
-    ? 'starting'
-    : run?.status === 'paused'
-      ? 'paused'
-      : run?.status === 'stopping'
-        ? 'stopping'
-        : run !== undefined && ['completed', 'failed', 'stopped'].includes(run.status) ? 'finished' : 'thinking')
+  const semanticSteps = useMemo(
+    () => run === undefined ? [] : buildSemanticAgentSteps(run, t),
+    [run, t],
+  )
+  const traceTitle = semanticRunTitle(run, semanticSteps.length, t)
+  useEffect(() => {
+    const trace = traceRef.current
+    if (trace !== null) trace.scrollTop = trace.scrollHeight
+  }, [semanticSteps.length, run?.pendingStep?.phase])
   const lastStep = run?.steps.at(-1)
   const overlay = useMemo(() => phoneActionOverlay(
     lastStep,
@@ -192,78 +306,9 @@ export function PhoneAgentView({
         {lastStep !== undefined && <span className={css.actionBadge}>{describePhoneAction(lastStep.action)}</span>}
       </div>
     )
-  const stepsContent = run === undefined || run.steps.length === 0
-    ? run?.pendingStep === undefined
-      ? <div className={css.emptySteps}>{t('steps.empty')}</div>
-      : (
-        <ol className={css.steps}>
-          <li className={`${css.step} ${css.pendingStep}`}>
-            <div className={css.stepTitle}>
-              <strong>{run.pendingStep.step}.</strong> {describePhoneAction(run.pendingStep.action)}
-            </div>
-            <div className={css.pending}>{t(`activity.${run.pendingStep.phase}`)}</div>
-          </li>
-        </ol>
-      )
-    : (
-      <ol className={css.steps}>
-        {run.pendingStep !== undefined && (
-          <li className={`${css.step} ${css.pendingStep}`}>
-            <div className={css.stepTitle}>
-              <strong>{run.pendingStep.step}.</strong> {describePhoneAction(run.pendingStep.action)}
-            </div>
-            <div className={css.pending}>{t(`activity.${run.pendingStep.phase}`)}</div>
-          </li>
-        )}
-        {[...run.steps].reverse().map(step => (
-          <li key={step.result.actionId} className={css.step}>
-            <div className={css.stepTitle}>
-              <strong>{step.step}.</strong> {describePhoneAction(step.action)}
-            </div>
-            <div className={step.result.verification.success ? css.success : css.failure}>
-              {step.result.verification.success ? t('steps.success') : t('steps.failed')}
-              {' · '}
-              {step.result.verification.changed ? t('steps.changed') : t('steps.unchanged')}
-            </div>
-            {step.result.verification.evidence.length > 0
-              && <div className={css.evidence}>{step.result.verification.evidence.join(' · ')}</div>}
-            {step.result.error !== undefined
-              && <div className={css.error}>{step.result.error.code}: {step.result.error.message}</div>}
-            <details className={css.stepDetails}>
-              <summary>{t('steps.details')}</summary>
-              <dl className={css.detailGrid}>
-                <dt>{t('steps.executed')}</dt>
-                <dd>{step.result.executed === undefined
-                  ? t('steps.unknown')
-                  : step.result.executed ? t('common.yes') : t('common.no')}</dd>
-                <dt>{t('steps.duration')}</dt>
-                <dd>{durationText(step.startedAt ?? step.timestamp, step.completedAt ?? step.timestamp)}</dd>
-                {step.result.stability !== undefined && <>
-                  <dt>{t('steps.stability')}</dt>
-                  <dd>
-                    {step.result.stability.stable ? t('steps.stable') : t('steps.unstable')}
-                    {' · '}{step.result.stability.samples} {t('steps.samples')}
-                    {' · '}{step.result.stability.difference.toFixed(4)}
-                  </dd>
-                </>}
-                <dt>{t('steps.stuck')}</dt>
-                <dd>{step.result.stuck?.stuck === true
-                  ? [step.result.stuck.reason, step.result.stuck.recovery].filter(Boolean).join(' · ')
-                  : t('common.no')}</dd>
-                {step.result.observation !== undefined && <>
-                  <dt>{t('steps.foreground')}</dt>
-                  <dd>{[step.result.observation.foregroundPackage, step.result.observation.activity]
-                    .filter(Boolean).join(' · ') || t('steps.unknown')}</dd>
-                  <dt>{t('steps.screen')}</dt>
-                  <dd>{step.result.observation.width} × {step.result.observation.height}
-                    {' · '}{step.result.observation.orientation}</dd>
-                </>}
-              </dl>
-            </details>
-          </li>
-        ))}
-      </ol>
-    )
+  const stepsContent = semanticSteps.length === 0
+    ? <div className={css.emptySteps}>{t('steps.empty')}</div>
+    : <ol className={css.steps}>{semanticSteps.map(step => <SemanticStepItem key={step.id} step={step} t={t} />)}</ol>
 
   return (
     <div className={css.root}>
@@ -328,9 +373,30 @@ export function PhoneAgentView({
               {run?.traceTruncated === true
                 && <small className={css.traceRange}> {t('steps.showing')} {run.traceStartStep ?? 1}-{run.stepCount}</small>}
             </span>
-            {run !== undefined && <span className={css.runStatus}>{t(`activity.${runActivity}`)} · {run.stepCount}</span>}
+            <span className={css.runStatus}>{traceTitle}</span>
           </div>
-          {stepsContent}
+          <div ref={traceRef} className={css.traceScroller}>
+            {stepsContent}
+            {run !== undefined && (run.steps.length > 0 || run.pendingStep !== undefined) && (
+              <details className={css.developerTrace}>
+                <summary>{t('steps.developerTrace')}</summary>
+                {run.steps.map(step => (
+                  <div key={step.result.actionId} className={css.developerCall}>
+                    <strong>Step {step.step}</strong>
+                    <TechnicalTrace step={{
+                      id: String(step.result.actionId),
+                      index: step.step,
+                      type: step.result.verification.success ? 'action' : 'failure',
+                      status: step.result.verification.success ? 'success' : 'error',
+                      title: describePhoneAction(step.action),
+                      description: '',
+                      rawSteps: [step],
+                    }} t={t} expanded />
+                  </div>
+                ))}
+              </details>
+            )}
+          </div>
         </div>
       </section>
     </div>

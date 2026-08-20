@@ -17,6 +17,8 @@ export { MobileLauncher } from './MobileLauncher.tsx'
 export type { MobileLauncherProps } from './MobileLauncher.tsx'
 export { describePhoneAction, phoneActionOverlay } from './view-model.ts'
 export type { PhoneOverlay } from './view-model.ts'
+export { buildSemanticAgentSteps, semanticRunTitle } from './semantic-steps.ts'
+export type { AgentStepStatus, AgentStepType, SemanticAgentStep, SemanticVerification } from './semantic-steps.ts'
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface LocaleNamespaceMap {

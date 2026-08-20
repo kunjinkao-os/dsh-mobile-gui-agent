@@ -118,16 +118,18 @@ describe('Phone Agent view', () => {
     const first = render(<PhoneAgentView {...fixture.value} />)
     await waitFor(() => {
       expect((screen.getByLabelText('task.label') as HTMLTextAreaElement).value).toBe(run.task)
-      expect(screen.getByText('Wi-Fi 页面已出现')).toBeTruthy()
+      expect(screen.getByText('semantic.wait')).toBeTruthy()
+      expect(screen.queryByText('Wi-Fi 页面已出现')).toBeNull()
     })
     first.unmount()
 
     render(<PhoneAgentView {...fixture.value} />)
     expect((screen.getByLabelText('task.label') as HTMLTextAreaElement).value).toBe(run.task)
-    expect(screen.getByText('Wi-Fi 页面已出现')).toBeTruthy()
-    fireEvent.click(screen.getByText('steps.details'))
-    expect(screen.getByText(/com.android.settings/)).toBeTruthy()
-    expect(screen.getByText(/3 steps.samples/)).toBeTruthy()
+    expect(screen.getByText('semantic.wait')).toBeTruthy()
+    fireEvent.click(screen.getByText('semantic.wait'))
+    fireEvent.click(screen.getAllByText('steps.technical')[0]!)
+    expect(screen.getAllByText(/com.android.settings/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/"evidence":\["Wi-Fi 页面已出现"\]/).length).toBeGreaterThan(0)
   })
 
   it('shows an unsettled action and its current runtime phase', async () => {
@@ -160,7 +162,10 @@ describe('Phone Agent view', () => {
     render(<PhoneAgentView {...fixture.value} />)
     await waitFor(() => {
       expect(screen.getByText('activity.awaiting_approval')).toBeTruthy()
-      expect(screen.getByText(/tap \(10, 20\)/)).toBeTruthy()
+      expect(screen.queryByText(/tap \(10, 20\)/)).toBeNull()
     })
+    fireEvent.click(screen.getByText('semantic.operation'))
+    fireEvent.click(screen.getByText('steps.technical'))
+    expect(screen.getByText(/"x":10,"y":20/)).toBeTruthy()
   })
 })

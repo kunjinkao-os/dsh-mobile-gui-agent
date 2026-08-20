@@ -261,6 +261,18 @@ export interface PhoneVerification {
   readonly changed: boolean
   /** Short independent evidence statements. */
   readonly evidence: readonly string[]
+  /** Structured state changes used by semantic execution traces. */
+  readonly facts?: PhoneVerificationFacts
+}
+
+/** Machine-readable verification dimensions kept out of the default user trace. */
+export interface PhoneVerificationFacts {
+  readonly foregroundPackageChanged: boolean
+  readonly activityChanged: boolean
+  readonly displayChanged: boolean
+  readonly uiHierarchyChanged: boolean
+  readonly screenshotChanged: boolean
+  readonly textChanged?: boolean
 }
 
 /** Stuck detector outcome attached to an action result. */
@@ -345,6 +357,30 @@ export interface PhonePendingStep {
   readonly startedAt: number
 }
 
+/** Bounded state identity retained for developer diagnostics. */
+export interface PhoneStepState {
+  readonly observationId: PhoneObservationId
+  readonly foregroundPackage?: string
+  readonly activity?: string
+  readonly uiSignature: string
+  readonly screenshotSignature: string
+}
+
+/** Semantic target snapshot captured before an action changes the page. */
+export interface PhoneStepTarget {
+  readonly elementId?: number
+  readonly accessibilityLabel?: string
+  readonly text?: string
+  readonly role?: string
+  readonly resourceId?: string
+}
+
+/** Optional context enriching a raw action without changing the action protocol. */
+export interface PhoneRunStepContext {
+  readonly before: PhoneStepState
+  readonly target?: PhoneStepTarget
+}
+
 /** One compact step exposed in the bounded run view and GUI. */
 export interface PhoneRunStep {
   /** One-based action step number. */
@@ -353,6 +389,8 @@ export interface PhoneRunStep {
   readonly action: PhoneAction
   /** Verification result. */
   readonly result: PhoneActionResult
+  /** Pre-action semantic and diagnostic context. Absent on legacy snapshots. */
+  readonly context?: PhoneRunStepContext
   /** Compatibility completion timestamp in Unix milliseconds. */
   readonly timestamp: number
   /** Time at which the runtime accepted the action. */

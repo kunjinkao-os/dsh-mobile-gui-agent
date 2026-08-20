@@ -29,38 +29,47 @@ export function verifyPhoneAction(
   if (uiChanged) evidence.push('compact UI hierarchy changed')
   if (screenshotChanged) evidence.push('screenshot changed')
   const changed = appChanged || activityChanged || geometryChanged || uiChanged || screenshotChanged
+  const facts = {
+    foregroundPackageChanged: appChanged,
+    activityChanged,
+    displayChanged: geometryChanged,
+    uiHierarchyChanged: uiChanged,
+    screenshotChanged,
+  }
 
   const textVerification = verifyTextAction(before, action, after, evidence)
-  if (textVerification !== undefined) return { success: textVerification, changed, evidence }
+  if (textVerification !== undefined) {
+    return { success: textVerification, changed, evidence, facts: { ...facts, textChanged: textVerification } }
+  }
 
   if (action.type === 'setup_unicode_input') {
     evidence.push('the provider installed or probed the Unicode helper and restored the previous input method')
-    return { success: true, changed, evidence }
+    return { success: true, changed, evidence, facts }
   }
 
   if (target?.checked !== undefined) {
     const matching = findStablePhoneElement(target, after.elements)
     if (matching?.checked !== undefined && matching.checked !== target.checked) {
       evidence.push(`target checked changed from ${String(target.checked)} to ${String(matching.checked)}`)
-      return { success: true, changed: true, evidence }
+      return { success: true, changed: true, evidence, facts: { ...facts, uiHierarchyChanged: true } }
     }
   }
   if (action.type === 'open_app') {
     const success = after.foregroundPackage === action.packageName
     if (success) evidence.push(`foreground package is ${action.packageName}`)
     else evidence.push(`foreground package is ${after.foregroundPackage ?? 'unknown'}, expected ${action.packageName}`)
-    return { success, changed, evidence }
+    return { success, changed, evidence, facts }
   }
   if (action.type === 'wait') {
     evidence.push(changed ? 'screen settled after observable change' : 'screen remained stable')
-    return { success: true, changed, evidence }
+    return { success: true, changed, evidence, facts }
   }
   if (action.type === 'finish') {
     evidence.push('terminal decision used a fresh observation')
-    return { success: true, changed, evidence }
+    return { success: true, changed, evidence, facts }
   }
   if (!changed) evidence.push('no foreground, hierarchy, geometry, or screenshot change was observed')
-  return { success: changed, changed, evidence }
+  return { success: changed, changed, evidence, facts }
 }
 
 /** Verify text-editing actions against the focused editable field, never the whole screen. */

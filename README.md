@@ -36,6 +36,16 @@ The blank-session toolbar launcher is also available, but the flow above makes t
 
 ![mobile_gui_agent setting and enabling a 12:00 alarm](docs/images/mobile-gui-agent-alarm-task.png)
 
+## Demos
+
+Opening Android Settings and navigating to the Wi-Fi page:
+
+![mobile_gui_agent opening Settings and navigating to Wi-Fi](docs/images/open-settings-wifi-demo.png)
+
+Opening Taobao with `deepseek_mobile`:
+
+![deepseek_mobile opening Taobao](docs/images/open-taobao-demo.png)
+
 ## Compatibility
 
 - DeepSeek Harness: `^0.1.0-rc.5`

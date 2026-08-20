@@ -31,6 +31,7 @@ import type {
   PhoneScreenshot,
   PhoneToolActionResult,
   PhoneToolObservation,
+  PhoneUIElement,
   PhoneVisionObservation,
   StartPhoneRunRequest,
 } from '../core/index.ts'
@@ -467,7 +468,7 @@ export class PhoneAgentService extends PhoneRunService {
       stuck,
       observation: prepared.observation,
     }
-    this.settleStep(run, result, startedAt)
+    this.settleStep(run, result, startedAt, before.observation)
     const text = serializePhoneActionResult(result, prepared.text)
     if (run.consecutiveFailures >= this.config.maxConsecutiveFailures) {
       run.status = 'failed'
@@ -499,7 +500,7 @@ export class PhoneAgentService extends PhoneRunService {
       stuck: { stuck: false },
       observation: prepared.observation,
     }
-    this.settleStep(run, result, startedAt)
+    this.settleStep(run, result, startedAt, before.observation)
     run.status = action.success ? 'completed' : 'failed'
     run.message = action.message
     run.updatedAt = Date.now()
@@ -535,7 +536,7 @@ export class PhoneAgentService extends PhoneRunService {
       stuck,
       observation: prepared.observation,
     }
-    this.settleStep(run, result, startedAt)
+    this.settleStep(run, result, startedAt, capture.observation)
     return { ...result, text: serializePhoneActionResult(result, prepared.text) }
   }
 
@@ -564,7 +565,12 @@ export class PhoneAgentService extends PhoneRunService {
     return result
   }
 
-  private settleStep(run: PhoneRun, result: PhoneActionResult, startedAt: number): void {
+  private settleStep(
+    run: PhoneRun,
+    result: PhoneActionResult,
+    startedAt: number,
+    before: PhoneObservation,
+  ): void {
     run.stepCount++
     run.consecutiveFailures = result.verification.success ? 0 : run.consecutiveFailures + 1
     run.lastObservation = result.observation
@@ -575,6 +581,7 @@ export class PhoneAgentService extends PhoneRunService {
       step: run.stepCount,
       action: result.action,
       result,
+      context: stepContext(result.action, before),
       timestamp: completedAt,
       startedAt,
       completedAt,
@@ -818,6 +825,48 @@ function modelContent(text: string, observation: PhoneObservation): ContentBlock
 /** Combined signature used only for bounded stuck detection. */
 function stateSignature(observation: PhoneObservation): string {
   return `${observation.foregroundPackage ?? ''}|${observation.activity ?? ''}|${observation.uiSignature}|${observation.screenshotSignature}`
+}
+
+function stepContext(action: PhoneAction, before: PhoneObservation): NonNullable<PhoneRunStep['context']> {
+  const target = actionTarget(action, before)
+  return {
+    before: {
+      observationId: before.id,
+      ...(before.foregroundPackage === undefined ? {} : { foregroundPackage: before.foregroundPackage }),
+      ...(before.activity === undefined ? {} : { activity: before.activity }),
+      uiSignature: before.uiSignature,
+      screenshotSignature: before.screenshotSignature,
+    },
+    ...(target === undefined ? {} : { target: {
+      ...('id' in target ? { elementId: target.id } : {}),
+      ...(target.contentDescription === undefined ? {} : { accessibilityLabel: target.contentDescription }),
+      ...(target.text === undefined ? {} : { text: target.text }),
+      role: elementRole(target),
+      ...(target.resourceId === undefined ? {} : { resourceId: target.resourceId }),
+    } }),
+  }
+}
+
+function actionTarget(action: PhoneAction, observation: PhoneObservation): PhoneUIElement | undefined {
+  if (action.type === 'tap_element') return observation.elements.find(element => element.id === action.elementId)
+  if (action.type === 'input_text' || action.type === 'replace_text' || action.type === 'press_key') {
+    return observation.elements.find(element => element.editable && element.focused)
+  }
+  if (action.type === 'tap' || action.type === 'long_press') {
+    return observation.elements.find((element) => {
+      const [left, top, right, bottom] = element.bounds
+      return action.x >= left && action.x <= right && action.y >= top && action.y <= bottom
+    })
+  }
+  return undefined
+}
+
+function elementRole(element: PhoneUIElement): string {
+  if (element.editable) return 'text_field'
+  if (element.scrollable) return 'scroll_container'
+  if (element.className.endsWith('Button')) return 'button'
+  if (element.className.endsWith('Switch')) return 'switch'
+  return element.clickable ? 'control' : 'element'
 }
 
 export default PhoneAgentService

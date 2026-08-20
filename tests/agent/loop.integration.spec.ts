@@ -261,6 +261,18 @@ describe('Phone Agent through the existing Agent loop', () => {
       { type: 'tap', x: 540, y: 300 },
     ])
     expect(eventTypes).toContain('phone/task/completed')
+    const trace = ctx.phoneRuns.getView(agent)?.steps
+    expect(trace?.[1]?.context).toMatchObject({
+      before: {
+        observationId: settingsCapture.observation.id,
+        foregroundPackage: 'com.android.settings',
+      },
+      target: { elementId: 1, text: 'Network & internet', role: 'control' },
+    })
+    expect(trace?.[1]?.result.verification.facts).toMatchObject({
+      uiHierarchyChanged: true,
+      screenshotChanged: true,
+    })
   })
 
   it('opens a browser and focuses its address field', async () => {

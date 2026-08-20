@@ -204,9 +204,159 @@
 
 .steps {
   margin: 0;
-  padding: 8px 12px 12px;
-  overflow: auto;
+  padding: 8px 14px 4px;
   list-style: none;
+}
+
+.traceScroller {
+  min-height: 0;
+  overflow: auto;
+  scroll-behavior: smooth;
+}
+
+.semanticStep {
+  position: relative;
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  min-height: 52px;
+  padding: 8px 0;
+}
+
+.semanticStep::before {
+  position: absolute;
+  top: 34px;
+  bottom: -10px;
+  left: 10px;
+  width: 1px;
+  background: var(--dsw-alias-border-l1);
+  content: '';
+}
+
+.semanticStep:last-child::before {
+  display: none;
+}
+
+.timelineIcon {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.step_success .timelineIcon {
+  color: var(--dsw-alias-state-success-primary, #2f7d4a);
+}
+
+.step_warning .timelineIcon {
+  color: #9a6700;
+}
+
+.step_error .timelineIcon {
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.step_pending .timelineIcon {
+  color: var(--dsw-alias-state-business-primary);
+}
+
+.semanticDetails {
+  min-width: 0;
+}
+
+.semanticDetails > summary {
+  display: flex;
+  min-width: 0;
+  cursor: pointer;
+  flex-direction: column;
+  list-style: none;
+}
+
+.semanticDetails > summary::-webkit-details-marker {
+  display: none;
+}
+
+.semanticTitle {
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.semanticDescription {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.semanticGrid,
+.technicalGrid {
+  display: grid;
+  grid-template-columns: minmax(74px, auto) minmax(0, 1fr);
+  gap: 6px 12px;
+  margin: 10px 0 0;
+  padding: 10px 0 2px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.semanticGrid dt,
+.technicalGrid dt {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.semanticGrid dd,
+.technicalGrid dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  overflow-wrap: anywhere;
+}
+
+.verificationList {
+  margin: 4px 0 0;
+  padding: 0;
+  color: var(--dsw-alias-label-tertiary);
+  list-style: none;
+}
+
+.technicalDetails {
+  margin-top: 8px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+}
+
+.technicalDetails summary,
+.developerTrace > summary {
+  cursor: pointer;
+}
+
+.technicalGrid code {
+  font: 11px/16px ui-monospace, monospace;
+  white-space: pre-wrap;
+}
+
+.developerTrace {
+  margin: 8px 14px 14px 36px;
+  padding-top: 10px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+}
+
+.developerCall {
+  margin-top: 12px;
 }
 
 .step {
