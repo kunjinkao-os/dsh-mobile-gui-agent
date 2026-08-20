@@ -2,6 +2,19 @@
 
 All notable changes to `dsh-mobile-gui-agent` are documented here.
 
+## 0.2.1 - 2026-08-20
+
+### Added
+
+- Added a semantic execution trace that groups low-level Android actions into user-readable task steps, while preserving expandable technical diagnostics.
+- Added live action phases for observation, execution, approval, screen stabilization, and verification.
+- Added structured verification facts and pre-action target context for dependable debugging of Agent decisions.
+- Added illustrated demos for opening Android Settings to Wi-Fi and opening Taobao.
+
+### Fixed
+
+- Preserve an active Mobile Agent run across Web view remounts, including the selected device and task state.
+
 ## 0.2.0 - 2026-08-15
 
 ### Added

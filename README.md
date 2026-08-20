@@ -18,7 +18,7 @@ Connect and authorize an Android device, then install the pinned release into th
 
 ```bash
 adb devices -l
-dsh plugin --profile web add github:kunjinkao-os/dsh-mobile-gui-agent#v0.2.0
+dsh plugin --profile web add github:kunjinkao-os/dsh-mobile-gui-agent#v0.2.1
 dsh --profile web --dump-config
 dsh --profile web
 ```
@@ -108,13 +108,13 @@ The dump must contain a `# == dsh-mobile-gui-agent` layer and one row named `dsh
 Built `lib/` artifacts are tracked so a pinned Git checkout can be installed without allowing a dependency build script:
 
 ```bash
-dsh plugin --profile web add github:kunjinkao-os/dsh-mobile-gui-agent#v0.2.0
+dsh plugin --profile web add github:kunjinkao-os/dsh-mobile-gui-agent#v0.2.1
 ```
 
 For an immutable review target, replace the release tag with its commit SHA. A release tarball can also be installed without a Git build step:
 
 ```bash
-dsh plugin --profile web add ./dsh-mobile-gui-agent-0.2.0.tgz
+dsh plugin --profile web add ./dsh-mobile-gui-agent-0.2.1.tgz
 ```
 
 Pin a reviewed tag or commit when installing a plugin that can control a real device.

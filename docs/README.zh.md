@@ -18,7 +18,7 @@
 
 ```bash
 adb devices -l
-dsh plugin --profile web add github:kunjinkao-os/dsh-mobile-gui-agent#v0.2.0
+dsh plugin --profile web add github:kunjinkao-os/dsh-mobile-gui-agent#v0.2.1
 dsh --profile web --dump-config
 dsh --profile web
 ```
@@ -98,13 +98,13 @@ pnpm dsh --profile web
 仓库提交了预构建 `lib/`，因此固定 Git 提交安装时无需允许依赖构建脚本：
 
 ```bash
-dsh plugin --profile web add github:kunjinkao-os/dsh-mobile-gui-agent#v0.2.0
+dsh plugin --profile web add github:kunjinkao-os/dsh-mobile-gui-agent#v0.2.1
 ```
 
 如需不可变的审查目标，可把发布标签替换为对应提交 SHA。也可以直接安装 Release tarball，不需要 Git 构建步骤：
 
 ```bash
-dsh plugin --profile web add ./dsh-mobile-gui-agent-0.2.0.tgz
+dsh plugin --profile web add ./dsh-mobile-gui-agent-0.2.1.tgz
 ```
 
 安装能控制真实设备的插件时，应固定到经过审查的标签或提交。
